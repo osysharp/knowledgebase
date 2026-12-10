@@ -1,0 +1,7 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// The help centre's front page: the question, a search, the categories, what changed lately, and a way to ask.
+public abstract component HelpCentreFront();

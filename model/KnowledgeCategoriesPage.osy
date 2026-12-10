@@ -1,0 +1,8 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.MarkdownEditor;
+
+/// The categories and sections.
+[Route("/knowledge/categories")] [Layout(WorkspaceFrame)] [Authorize(ManagesKnowledge)] [Render(CSR)] [Title("Categories")]
+public component KnowledgeCategoriesPage() { render { KnowledgeShelvesDesk(); } }

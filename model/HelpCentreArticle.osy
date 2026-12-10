@@ -1,0 +1,7 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// One article, in the reader's language.
+public abstract component HelpCentreArticle(string slug);

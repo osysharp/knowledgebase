@@ -15,20 +15,20 @@ void the_front_page_counts_every_category_at_once() {
   var shown = 0;
   runas (Pia) {
     var mark = Cost.Mark();
-    shown = KnowledgeShelves().Count;
+    shown = KnowledgeCategory.Shelves().Count;
     small = Cost.StatementsSince(mark);
   }
   for (var i = 1; i <= 4; i++) {
     var section = "";
     runas (Owen) {
-      var sid = AddKnowledgeSection(AddKnowledgeCategory("Topic " + i), "Basics " + i);
+      var sid = KnowledgeSection.Create(KnowledgeCategory.Create("Topic " + i), "Basics " + i);
       section = KnowledgeSection.Single(s => s.Id == sid).Slug;
     }
     Published(section, "Article " + i, "Words " + i + ".");
   }
   runas (Pia) {
     var mark = Cost.Mark();
-    var shelves = KnowledgeShelves();
+    var shelves = KnowledgeCategory.Shelves();
     var grown = Cost.StatementsSince(mark);
     Log.Information("KnowledgeShelves: " + small + " statements with " + shown + " categories, " + grown + " with " + shelves.Count);
     Assert.Equal(shown + 4, shelves.Count);

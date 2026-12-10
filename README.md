@@ -12,7 +12,7 @@ same knowledge base, and no reader ever finds it. The same kit runs a support de
 school's handbook: it never knows what the answers are about.
 
 ```osy
-use Osysharp.KnowledgeBase@1;
+use Osysharp.KnowledgeBase@2;
 
 policy ReadsTeamKnowledge => IsStaff;     // reads the articles only the team may read
 policy WritesKnowledge => IsStaff;        // writes drafts and sends them for review
@@ -35,10 +35,29 @@ Design `HelpCentreFrame` once to put the whole help centre inside your site's he
 centre's layout, so it stays on screen as a reader moves between pages: a search, a chat or an account in it keeps
 what it holds.
 
+The front page, a category, an article and the search are parts. A site's look designs any of them
+(`component AtelierArticle(string slug) : HelpCentreArticle { … }`), and a page of your own can draw one where it wants it:
+
+```osy
+HelpCentreFront();
+HelpCentreCategory("getting-started");
+HelpCentreArticle("reset-your-password");
+HelpCentreSearch("invoice");
+```
+
+What a page of your own reads is the reader's own, as the help centre's is:
+
+```osy
+var shelf = KnowledgeCategory.Shelf("getting-started");   // a category, its sections and their articles
+var lately = KnowledgeArticle.Recent(6);                   // what changed lately
+var words = draft.BodyMarkdown();                          // a version's words, as the markdown it was written in
+KnowledgeHitList(KnowledgeArticle.Search("invoice").Hits);   // what a search found, as the help centre lists it
+```
+
 ## Your provider, your key
 
 Nothing is provided, and nothing needs one. Search by words works out of the box. Search by meaning
-(`KnowledgeByMeaning`) uses the embedding provider **you** choose for your app (`app.Embedding`), with **your** key as a
+(`KnowledgeArticle.SearchByMeaning`) uses the embedding provider **you** choose for your app (`app.Embedding`), with **your** key as a
 secret; until it has one, search keeps working by words and says so.
 
 ## What it does
@@ -51,7 +70,7 @@ secret; until it has one, search keeps working by words and says so.
 | **Nothing published by an edit** | moving a version is a step somebody takes, checked by the kit after it is saved, so a draft cannot be published by changing it |
 | **Every language** | each language has its own versions. A new one starts as a copy of the original to translate; a reader with no version in their language gets the original, and the page says so |
 | **For the team only** | an article, or a whole category, can be the team's. It never reaches a reader outside it: not on a page, not in a search, not in a suggestion |
-| **Search** | full text over every published version, every word first and any word when nothing has them all, each article once and in the reader's language. An inflected word finds its other forms in Swedish, Danish, Norwegian, English and Arabic ("betalningen" finds "betalningar"). With an embedder, `KnowledgeByMeaning` finds the article that answers a question asked in other words, or in another language |
+| **Search** | full text over every published version, every word first and any word when nothing has them all, each article once and in the reader's language. An inflected word finds its other forms in Swedish, Danish, Norwegian, English and Arabic ("betalningen" finds "betalningar"). With an embedder, `KnowledgeArticle.SearchByMeaning` finds the article that answers a question asked in other words, or in another language |
 | **Suggestions as people type** | under a contact form's subject. An article opens over the form, so what they wrote is still there |
 | **Search engines** | each page's title, description and canonical address, a `TechArticle` and its breadcrumb, every language's address, `noindex` for the team's own, and a sitemap |
 | **Archive** | an archived article is read by nobody outside the team and is in no search; bring it back any time |
@@ -87,12 +106,12 @@ using KnowledgeKitTests;
 void a_category_with_nothing_published_is_not_on_the_front_page() {
   Published("installing", "Install Lumen on a Mac", "Drag it to Applications.");
   runas (Pia) {
-    var shelves = KnowledgeShelves();
+    var shelves = KnowledgeCategory.Shelves();
     Assert.Equal(["getting-started"], shelves.Select(s => s.Slug).ToList());
     Assert.Equal(1, shelves[0].Count);
     // …and an empty section is not on its category's page either; nor is an empty category's page anything.
-    Assert.Equal(["installing"], KnowledgeShelf("getting-started")!.Sections.Select(s => s.Slug).ToList());
-    Assert.Null(KnowledgeShelf("editing-photos"));
+    Assert.Equal(["installing"], KnowledgeCategory.Shelf("getting-started")!.Sections.Select(s => s.Slug).ToList());
+    Assert.Null(KnowledgeCategory.Shelf("editing-photos"));
   }
 }
 ```
@@ -112,20 +131,20 @@ void the_front_page_counts_every_category_at_once() {
   var shown = 0;
   runas (Pia) {
     var mark = Cost.Mark();
-    shown = KnowledgeShelves().Count;
+    shown = KnowledgeCategory.Shelves().Count;
     small = Cost.StatementsSince(mark);
   }
   for (var i = 1; i <= 4; i++) {
     var section = "";
     runas (Owen) {
-      var sid = AddKnowledgeSection(AddKnowledgeCategory("Topic " + i), "Basics " + i);
+      var sid = KnowledgeSection.Create(KnowledgeCategory.Create("Topic " + i), "Basics " + i);
       section = KnowledgeSection.Single(s => s.Id == sid).Slug;
     }
     Published(section, "Article " + i, "Words " + i + ".");
   }
   runas (Pia) {
     var mark = Cost.Mark();
-    var shelves = KnowledgeShelves();
+    var shelves = KnowledgeCategory.Shelves();
     var grown = Cost.StatementsSince(mark);
     Log.Information("KnowledgeShelves: " + small + " statements with " + shown + " categories, " + grown + " with " + shelves.Count);
     Assert.Equal(shown + 4, shelves.Count);
@@ -148,14 +167,14 @@ void a_reader_reads_their_language_and_falls_back_to_the_original() {
   Translated(slug, "sv", "Vitbalans", "Välj en neutral grå med pipetten.", summary: "Rätta till ett färgstick.");
   // Swedish: the Swedish version.
   Session.SetLanguage("sv");
-  var sv = KnowledgeArticleView(slug);
+  var sv = KnowledgeArticle.View(slug);
   Assert.Equal("Vitbalans", sv.Title);
   Assert.Equal("sv", sv.Language);
   Assert.False(sv.InAnotherLanguage);
   Assert.Equal(["en", "sv"], sv.Languages);
   // Arabic: no Arabic version yet — the original, and the page says so.
   Session.SetLanguage("ar");
-  var ar = KnowledgeArticleView(slug);
+  var ar = KnowledgeArticle.View(slug);
   Assert.Equal("White balance", ar.Title);
   Assert.Equal("en", ar.Language);
   Assert.Equal("ar", ar.ReaderLanguage);

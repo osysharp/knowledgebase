@@ -1,0 +1,126 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.MarkdownEditor;
+
+/// The version being written or reviewed: its title, line and words, and what can be done next.
+[Composable]
+internal component KnowledgeDraftPane(KnowledgeArticleHead a, KnowledgeVersionHead open, KnowledgeVersionHead? live, bool mine,
+                                    bool reviews, bool requireReview, List<KnowledgeStepHead> steps) {
+  string title = open.Title;
+  string summary = open.Summary;
+  string note = open.ChangeNote;
+  string stepNote = "";
+  string problem = "";
+  string said = "";
+  bool comparing = false;
+  live var draft = open.Stage == KnowledgeStage.Draft;
+  live var changed = title != open.Title || summary != open.Summary || note != open.ChangeNote;
+  live var waiting = steps.Any(s => s.State == KnowledgeStepState.Waiting);
+  // Only the LATEST step's refusal is news — an older one was answered by whatever came after it.
+  live var latest = steps.FirstOrDefault();
+  live var refused = latest != null && latest!.State == KnowledgeStepState.Refused ? latest : null;
+  live var sentBack = steps.FirstOrDefault(s => s.Kind == KnowledgeStepKind.SendBack && s.State == KnowledgeStepState.Applied);
+  action Save() {
+    problem = ""; said = "";
+    try { KnowledgeRevision.SaveDraft(open.Id, title, summary, note); said = "Saved"; } catch (Exception ex) { problem = ex.Message; }
+  }
+  action Step(KnowledgeStepKind kind) {
+    problem = ""; said = "";
+    try {
+      if (draft && changed) { KnowledgeRevision.SaveDraft(open.Id, title, summary, note); }
+      KnowledgeArticle.TakeDeskStep(a.Id, open.Id, kind, stepNote);
+      stepNote = "";
+    } catch (Exception ex) { problem = ex.Message; }
+  }
+  action Discard() {
+    problem = "";
+    try {
+      var next = KnowledgeRevision.DiscardFromDesk(open.Id);
+      if (next != "") { Navigation.Go(next); }
+    } catch (Exception ex) { problem = ex.Message; }
+  }
+  action Compare() { comparing = !comparing; }
+  render {
+    Stack(gap: 4, w: "100%") {
+      Card() {
+        Stack(gap: 3) {
+          Row(gap: 2, align: Align.Center, justify: Justify.Between, wrap: Wrapping.Wrap) {
+            Row(gap: 2, align: Align.Center) {
+              Badge(draft ? "Draft" : "In review", tone: draft ? Tone.Primary : Tone.Warning);
+              Text(mine ? $"Version {open.Number} · yours"
+                        : (open.AuthorName != "" ? $"Version {open.Number} · by {open.AuthorName}" : $"Version {open.Number}"),
+                   fontSize: FontSize.Label, color: Colors.TextMuted);
+            }
+            if (waiting) { Row(gap: 2, align: Align.Center) { Spinner(size: Size.Sm); Text("Moving it…", fontSize: FontSize.Label, color: Colors.TextMuted); } }
+          }
+          if (draft && sentBack != null && sentBack!.Version == open.Number) {
+            Alert(sentBack!.Note, title: "Sent back by " + sentBack!.By, tone: Tone.Warning);
+          }
+          if (refused != null && !waiting) { Alert(refused!.Problem, title: "Not done", tone: Tone.Danger); }
+          if (draft) {
+            Field("Title", value: title, placeholder: "What a reader is trying to do");
+            Field("One line about it", value: summary, placeholder: "Shown under the title, in search results and to search engines");
+          } else {
+            Stack(gap: 1) {
+              Text(open.Title, fontSize: FontSize.Heading, fontWeight: FontWeight.Semibold);
+              if (open.Summary != "") { Text(open.Summary, color: Colors.TextSecondary); }
+            }
+          }
+        }
+      }
+      Box(w: "100%", minH: "360px", label: "Article text", rounded: Radius.Lg, border: Colors.Border, borderW: 1, bg: Colors.Surface,
+          flowDirection: KnowledgeArticle.RightToLeft(open.Language) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight) {
+        MarkdownEditor(ownerType: "KnowledgeRevision", ownerId: open.Id, property: "Body", readOnly: !draft,
+                       placeholder: "Write the answer — steps, a screenshot, what to do if it does not work.", outline: draft);
+      }
+      if (comparing && live != null) {
+        Stack(gap: 2, label: "What readers read now") {
+          Text($"What readers read now — version {live!.Number}", fontWeight: FontWeight.Semibold);
+          Box(w: "100%", rounded: Radius.Lg, border: Colors.Border, borderW: 1, bg: Colors.Sunken) {
+            MarkdownEditor(ownerType: "KnowledgeRevision", ownerId: live!.Id, property: "Body", readOnly: true);
+          }
+        }
+      }
+      Card() {
+        Stack(gap: 3, label: "What happens next") {
+          if (draft) {
+            Field("What changed", value: note, placeholder: "One line for the history — “Screenshots for the new menu”");
+          }
+          if (draft || reviews) {
+            TextAreaField(draft ? "A note for the reviewer (optional)" : "What to change (to send it back)", value: stepNote, rows: 2);
+          }
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+            if (draft) {
+              Button("Save", onPress: Save, disabled: !changed || waiting);
+              if (said != "" && !changed) { Done(said); }
+              if (requireReview || !reviews) {
+                Button("Send for review", onPress: () => Step(KnowledgeStepKind.Submit), tone: Tone.Primary, disabled: waiting);
+              }
+              if (!requireReview && reviews) {
+                Button("Publish", onPress: () => Step(KnowledgeStepKind.Publish), tone: Tone.Primary, disabled: waiting);
+              }
+              Button("Throw away this draft", onPress: Discard, tone: Tone.Ghost, disabled: waiting || open.SubmittedAt != null);
+            } else {
+              if (reviews && !(requireReview && mine)) {
+                Button("Publish", onPress: () => Step(KnowledgeStepKind.Publish), tone: Tone.Primary, disabled: waiting);
+                Button("Send back", onPress: () => Step(KnowledgeStepKind.SendBack), disabled: waiting || stepNote.Trim() == "");
+              }
+              if (reviews && requireReview && mine) {
+                Text("You wrote this one — another reviewer publishes it.", fontSize: FontSize.Label, color: Colors.TextMuted);
+              }
+              // Taking it back is the writer's move; a reviewer who wants changes sends it back, saying what.
+              if (mine || !reviews) {
+                Button("Take it back to change it", onPress: () => Step(KnowledgeStepKind.TakeBack), tone: Tone.Ghost, disabled: waiting);
+              }
+            }
+            if (live != null) {
+              Button(comparing ? "Hide what readers read" : "Compare with what readers read", onPress: Compare, tone: Tone.Ghost);
+            }
+          }
+        }
+      }
+    }
+  }
+}

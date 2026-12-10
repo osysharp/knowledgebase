@@ -1,0 +1,32 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.MarkdownEditor;
+
+/// Start an article: its title, where it goes, and whether only the team reads it.
+[Composable]
+internal component KnowledgeStartDialog(List<KnowledgeSectionChoice> sections, string desk, Action onDismiss) {
+  string title = "";
+  KnowledgeSectionChoice? into = null;
+  bool teamOnly = false;
+  string problem = "";
+  action Go() {
+    problem = "";
+    if (into == null) { problem = "Choose where it goes."; return; }
+    try { Navigation.Go(KnowledgeSection.StartArticle(into!.Id, title, teamOnly)); } catch (Exception ex) { problem = ex.Message; }
+  }
+  render {
+    Dialog("New article", onDismiss: onDismiss, subtitle: "It starts as a draft only the team reads.") {
+      Stack(gap: 4) {
+        Field("Title", value: title, placeholder: "What a reader is trying to do — “Reset your password”", onEnter: Go);
+        Dropdown("Where it goes", value: into, options: sections.ToArray(), placeholder: "A category's section") { s => Text(s.Label); }
+        Switch("Only the team reads it", value: teamOnly);
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+      }
+      slot actions {
+        Button("Cancel", onPress: onDismiss, tone: Tone.Ghost);
+        Button("Start writing", onPress: Go, tone: Tone.Primary);
+      }
+    }
+  }
+}

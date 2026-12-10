@@ -51,15 +51,15 @@ string Published(string section, string title, string body, string summary = "",
   var slug = "";
   runas (Wren) {
     var s = KnowledgeSection.Single(x => x.Slug == section);
-    var draft = NewKnowledgeArticle(s, title, audience: audience);
+    var draft = s.NewArticle(title, audience: audience);
     draft.Summary = summary;
     draft.Body = body;
     UnitOfWork.Commit();
     slug = draft.Article.Slug;
-    SendKnowledgeForReview(draft);
+    draft.SendForReview();
   }
   Background.Settle();
-  runas (Eda) { PublishKnowledge(VersionOf(slug, "en", KnowledgeStage.InReview)); }
+  runas (Eda) { KnowledgeRevision.Publish(VersionOf(slug, "en", KnowledgeStage.InReview)); }
   Background.Settle();
   return slug;
 }
@@ -67,15 +67,15 @@ string Published(string section, string title, string body, string summary = "",
 /// Wren writes the `language` version of the article at `slug` and Eda publishes it.
 void Translated(string slug, string language, string title, string body, string summary = "") {
   runas (Wren) {
-    var draft = KnowledgeDraft(KnowledgeArticle.Single(a => a.Slug == slug), language);
+    var draft = KnowledgeArticle.Single(a => a.Slug == slug).Draft(language);
     draft.Title = title;
     draft.Summary = summary;
     draft.Body = body;
     UnitOfWork.Commit();
-    SendKnowledgeForReview(draft);
+    draft.SendForReview();
   }
   Background.Settle();
-  runas (Eda) { PublishKnowledge(VersionOf(slug, language, KnowledgeStage.InReview)); }
+  runas (Eda) { KnowledgeRevision.Publish(VersionOf(slug, language, KnowledgeStage.InReview)); }
   Background.Settle();
 }
 

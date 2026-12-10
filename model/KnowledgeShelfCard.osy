@@ -1,0 +1,21 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// A category on the front page: its name, its line, and how many articles.
+[Composable]
+internal component KnowledgeShelfCard(KnowledgeShelf shelf) {
+  render {
+    Link(href: shelf.Href, label: shelf.Name, color: Colors.OnSurface, textDecoration: TextDecoration.None) {
+      Stack(gap: 2, p: 5, h: "100%", rounded: Radius.Lg, border: Colors.Border, borderW: 1, bg: Colors.Surface) {
+        Row(gap: 2, align: Align.Center, justify: Justify.Between) {
+          Text(shelf.Name, fontSize: FontSize.Subhead, fontWeight: FontWeight.Semibold);
+          if (shelf.TeamOnly) { Badge("Team only", tone: Tone.Warning); }
+        }
+        if (shelf.Description != "") { Text(shelf.Description, color: Colors.TextSecondary); }
+        Text(shelf.Count == 1 ? "1 article" : $"{shelf.Count} articles", fontSize: FontSize.Caption, color: Colors.TextMuted);
+      }
+    }
+  }
+}

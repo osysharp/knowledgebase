@@ -1,0 +1,16 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// While a page of the help centre loads.
+[Composable]
+internal component KnowledgeLoading() {
+  render {
+    Stack(gap: 3, w: "100%", label: "Loading") {
+      Skeleton(shape: SkeletonShape.HalfLine);
+      Skeleton(shape: SkeletonShape.Block);
+      Skeleton(shape: SkeletonShape.Block);
+    }
+  }
+}

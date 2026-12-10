@@ -1,0 +1,12 @@
+namespace Osysharp.KnowledgeBase;
+
+/// A version was sent for review — the reviewers may want to know.
+[Event("Sent for review")]
+public sealed class ArticleSentForReview {
+  public KnowledgeRevision Revision;
+  /// "Ada Lindqvist sent an article for review." — its writer, as the reader may read them.
+  public override string Sentence() {
+    var by = Revision.Author == null ? "" : (Revision.Author.DisplayName != "" ? Revision.Author.DisplayName : Revision.Author.Email);
+    return by != "" ? $"{by} sent an article for review." : "An article waits for review.";
+  }
+}

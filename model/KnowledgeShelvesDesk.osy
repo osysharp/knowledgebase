@@ -1,0 +1,50 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.MarkdownEditor;
+
+/// The help centre's shelves: each category, who reads it, its sections and how many articles each holds — added,
+/// renamed, reordered, and deleted when empty.
+[Composable]
+internal component KnowledgeShelvesDesk() {
+  live var categories = KnowledgeCategory.OrderBy(c => c.Position).ThenBy(c => c.Name).Take(100).Select(c => new KnowledgeCategoryRow {
+      Id = c.Id, Name = c.Name, Slug = c.Slug, Description = c.Description, TeamOnly = c.Audience == KnowledgeAudience.Team }).ToList();
+  live var sections = KnowledgeSection.OrderBy(s => s.Position).ThenBy(s => s.Name).Take(500).Select(s => new KnowledgeSectionLine {
+      Id = s.Id, Category = s.Category.Id, Name = s.Name, Slug = s.Slug, Description = s.Description,
+      Articles = s.Articles.Count() }).ToList();
+  string desk = "";
+  string newName = "";
+  string newLine = "";
+  bool newTeamOnly = false;
+  string problem = "";
+  on mount { desk = KnowledgePlaces.DeskPath(); }
+  action Add() {
+    problem = "";
+    try { KnowledgeCategory.Create(newName, newLine, newTeamOnly); newName = ""; newLine = ""; newTeamOnly = false; }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  render {
+    Stack(gap: 5, w: "100%", maxW: "880px", mx: "auto") {
+      Stack(gap: 2) {
+        TextLink("‹ Knowledge base", desk);
+        PageHead("Categories", subtitle: "What a reader picks first on the help centre's front page, and the sections inside each.");
+      }
+      if (categories.Count == 0) {
+        EmptyState("No categories yet", body: "Start with two or three — “Getting started”, “Your account”, “Billing” — and a section in each.");
+      }
+      foreach (var c in categories) {
+        KnowledgeCategoryCard(c, sections.Where(s => s.Category == c.Id).ToList(),
+                              c.Id == categories.First().Id, c.Id == categories.Last().Id);
+      }
+      Card(title: "Add a category") {
+        Stack(gap: 3, label: "Add a category") {
+          Field("Name", value: newName, placeholder: "Your account", onEnter: Add);
+          Field("One line about it (optional)", value: newLine, placeholder: "Signing in, your details and your plan");
+          Switch("Only the team reads it", value: newTeamOnly);
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 2) { Button("Add the category", onPress: Add, tone: Tone.Primary, disabled: newName.Trim() == ""); }
+        }
+      }
+    }
+  }
+}

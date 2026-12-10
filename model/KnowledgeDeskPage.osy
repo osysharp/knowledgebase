@@ -1,0 +1,9 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.MarkdownEditor;
+
+/// Every article.
+[Route("/knowledge")] [Layout(WorkspaceFrame)] [Authorize(WritesKnowledge)] [Render(CSR)] [Title("Knowledge base")]
+[Nav("Knowledge base", Icon = Icons.File, Order = 50)]
+public component KnowledgeDeskPage() { render { KnowledgeDesk(); } }

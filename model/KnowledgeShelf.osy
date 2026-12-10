@@ -1,0 +1,14 @@
+namespace Osysharp.KnowledgeBase;
+
+/// A category, as the front page and its own page show it.
+public class KnowledgeShelf {
+  public Guid Id = Guid.Empty;
+  public string Slug = "";
+  public string Href = "";
+  public string Name = "";
+  public string Description = "";
+  public bool TeamOnly;
+  /// How many articles the reader can read in it.
+  public int Count;
+  public List<KnowledgeShelfSection> Sections = [];
+}

@@ -1,0 +1,38 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// The front page, as the kit draws it.
+public component KnowledgeFront() : HelpCentreFront {
+  KnowledgePage? page = null;
+  string problem = "";
+  on mount {
+    try { page = KnowledgePage.ForFront(); } catch (Exception ex) { problem = ex.Message; }
+  }
+  render {
+    Stack(gap: 10, w: "100%", pb: 10) {
+      KnowledgeHero(page == null ? "" : page!.Places.Name, "How can we help?", "");
+      Stack(gap: 10, w: "100%", maxW: "1080px", mx: "auto", px: 5) {
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        if (page == null && problem == "") { KnowledgeLoading(); }
+        if (page != null) {
+          if (page!.Shelves.Count == 0) {
+            EmptyState("Nothing here yet", body: "Answers appear here as the team publishes them.");
+          } else {
+            Box(display: Display.Grid, cols: "repeat(auto-fill, minmax(260px, 1fr))", gap: 4, label: "Categories") {
+              foreach (var s in page!.Shelves) { KnowledgeShelfCard(s); }
+            }
+          }
+          if (page!.Recent.Count > 0) {
+            Stack(gap: 3, label: "Recently updated") {
+              Text("Recently updated", fontSize: FontSize.Subhead, fontWeight: FontWeight.Semibold);
+              KnowledgeLinkList(page!.Recent);
+            }
+          }
+          KnowledgeAskSomebody(page!.Places);
+        }
+      }
+    }
+  }
+}

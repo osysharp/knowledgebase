@@ -1,0 +1,38 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Markdown;
+
+/// One article, as its page shows it.
+public class KnowledgeArticleView {
+  /// False: no such article, or not one this reader may read — the page says it is not here, and nothing about why.
+  public bool Found;
+  /// Where it opens in the help centre.
+  public string Href = "";
+  /// Show the date its version was published under its title (the settings say).
+  public bool ShowUpdated = true;
+  public Guid Article = Guid.Empty;
+  public Guid Version = Guid.Empty;
+  public string Slug = "";
+  public string Title = "";
+  public string Summary = "";
+  public string Body = "";
+  /// The language of what is shown, and the language the reader reads in.
+  public string Language = "";
+  public string ReaderLanguage = "";
+  /// It has no version in the reader's language yet — shown in another.
+  public bool InAnotherLanguage;
+  public DateTime? UpdatedAt;
+  public int Number;
+  public string Category = "";
+  public string CategorySlug = "";
+  public string CategoryHref = "";
+  public string Section = "";
+  public string SectionSlug = "";
+  public bool TeamOnly;
+  /// Written right to left (its language is).
+  public bool RightToLeft;
+  /// The other articles in its section.
+  public List<KnowledgeLink> Nearby = [];
+  /// Every language it is published in.
+  public List<string> Languages = [];
+}

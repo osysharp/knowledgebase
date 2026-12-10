@@ -1,0 +1,4 @@
+namespace Osysharp.KnowledgeBase;
+
+/// Who arranges the help centre — its categories and sections — and keeps its settings. `policy ManagesKnowledge => IsAdmin;`
+policy ManagesKnowledge;

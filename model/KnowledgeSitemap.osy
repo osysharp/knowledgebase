@@ -1,0 +1,24 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Markdown;
+
+/// Every public article's address, for a search engine — served at /help-centre/sitemap.xml. Each address once; the
+/// platform names its address in every language the app speaks.
+[Serve("/help-centre/sitemap.xml")]
+[AllowAnonymous]
+[SuppressWarning("cost-unbounded-read")]   // every public category and article — that list is what a sitemap is
+public string KnowledgeSitemap() {
+  var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">";
+  var root = App.BaseUrl.TrimEnd('/');
+  xml = xml + "<url><loc>" + root + KnowledgePlaces.HelpCentrePath() + "</loc></url>";
+  foreach (var slug in KnowledgeCategory.Where(c => c.Audience == KnowledgeAudience.Everyone).OrderBy(c => c.Position)
+                                        .Select(c => c.Slug).ToList()) {
+    xml = xml + "<url><loc>" + root + KnowledgePlaces.HelpCentrePath("c/" + slug) + "</loc></url>";
+  }
+  foreach (var slug in KnowledgeArticle.Where(a => a.FirstPublishedAt != null && a.ArchivedAt == null && a.Audience == KnowledgeAudience.Everyone
+                                                   && a.Section.Category.Audience == KnowledgeAudience.Everyone)
+                                       .OrderBy(a => a.Slug).Select(a => a.Slug).ToList()) {
+    xml = xml + "<url><loc>" + root + KnowledgePlaces.HelpCentrePath("a/" + slug) + "</loc></url>";
+  }
+  return xml + "</urlset>";
+}

@@ -13,29 +13,29 @@ void a_team_article_is_never_read_by_a_customer_or_found_by_their_search() {
   var playbook = Published("refunds", "Refund a licence", "Refund within 30 days, no questions asked about licences.");
   // A photographer — and anybody signed out — reads neither, finds neither, and is suggested neither.
   runas (Pia) {
-    Assert.False(KnowledgeArticleView(inner).Found);
-    Assert.False(KnowledgeArticleView(playbook).Found);
-    Assert.Equal(0, SearchKnowledge("licence").Hits.Count);
-    Assert.Equal(0, SearchKnowledge("licence", includeTeam: true).Hits.Count);
-    Assert.Equal(0, SuggestKnowledge("how do I get a refund for my licence").Count);
-    Assert.Equal(["getting-started"], KnowledgeShelves(includeTeam: true).Select(s => s.Slug).ToList());
-    Assert.Null(KnowledgeShelf("support-playbooks", includeTeam: true));
+    Assert.False(KnowledgeArticle.View(inner).Found);
+    Assert.False(KnowledgeArticle.View(playbook).Found);
+    Assert.Equal(0, KnowledgeArticle.Search("licence").Hits.Count);
+    Assert.Equal(0, KnowledgeArticle.Search("licence", includeTeam: true).Hits.Count);
+    Assert.Equal(0, KnowledgeArticle.Suggest("how do I get a refund for my licence").Count);
+    Assert.Equal(["getting-started"], KnowledgeCategory.Shelves(includeTeam: true).Select(s => s.Slug).ToList());
+    Assert.Null(KnowledgeCategory.Shelf("support-playbooks", includeTeam: true));
     Assert.Equal(0, KnowledgeArticle.Count(a => a.Slug == inner || a.Slug == playbook));
     Assert.Equal(1, KnowledgeRevision.Count());
     Assert.Equal(0, KnowledgeCategory.Count(c => c.Slug == "support-playbooks"));
   }
-  Assert.False(KnowledgeArticleView(inner).Found);
-  Assert.Equal(0, SearchKnowledge("licence").Hits.Count);
+  Assert.False(KnowledgeArticle.View(inner).Found);
+  Assert.Equal(0, KnowledgeArticle.Search("licence").Hits.Count);
   // The team reads both, marked as theirs — and a search for the help centre still leaves them out.
   runas (Will) {
-    var view = KnowledgeArticleView(inner);
+    var view = KnowledgeArticle.View(inner);
     Assert.True(view.Found);
     Assert.True(view.TeamOnly);
-    Assert.True(KnowledgeArticleView(playbook).TeamOnly);
-    Assert.Equal(2, SearchKnowledge("licence", includeTeam: true).Hits.Count);
-    Assert.Equal(0, SearchKnowledge("licence").Hits.Count);
-    Assert.Equal(0, SuggestKnowledge("refund my licence").Count);
-    Assert.Equal(["getting-started", "support-playbooks"], KnowledgeShelves(includeTeam: true).Select(s => s.Slug).ToList());
+    Assert.True(KnowledgeArticle.View(playbook).TeamOnly);
+    Assert.Equal(2, KnowledgeArticle.Search("licence", includeTeam: true).Hits.Count);
+    Assert.Equal(0, KnowledgeArticle.Search("licence").Hits.Count);
+    Assert.Equal(0, KnowledgeArticle.Suggest("refund my licence").Count);
+    Assert.Equal(["getting-started", "support-playbooks"], KnowledgeCategory.Shelves(includeTeam: true).Select(s => s.Slug).ToList());
   }
 }
 
@@ -43,12 +43,12 @@ void a_team_article_is_never_read_by_a_customer_or_found_by_their_search() {
 void a_category_with_nothing_published_is_not_on_the_front_page() {
   Published("installing", "Install Lumen on a Mac", "Drag it to Applications.");
   runas (Pia) {
-    var shelves = KnowledgeShelves();
+    var shelves = KnowledgeCategory.Shelves();
     Assert.Equal(["getting-started"], shelves.Select(s => s.Slug).ToList());
     Assert.Equal(1, shelves[0].Count);
     // …and an empty section is not on its category's page either; nor is an empty category's page anything.
-    Assert.Equal(["installing"], KnowledgeShelf("getting-started")!.Sections.Select(s => s.Slug).ToList());
-    Assert.Null(KnowledgeShelf("editing-photos"));
+    Assert.Equal(["installing"], KnowledgeCategory.Shelf("getting-started")!.Sections.Select(s => s.Slug).ToList());
+    Assert.Null(KnowledgeCategory.Shelf("editing-photos"));
   }
 }
 

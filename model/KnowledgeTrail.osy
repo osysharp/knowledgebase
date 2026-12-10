@@ -1,0 +1,18 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// Where a page sits — the help centre, then a category.
+[Composable]
+internal component KnowledgeTrail(KnowledgePlaces places, string category = "", string categoryHref = "") {
+  render {
+    Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap, role: UiRole.Navigation, label: "Breadcrumb") {
+      Link(href: places.Home, color: Colors.TextMuted, fontSize: FontSize.Label) { Text(places.Name); }
+      if (category != "") {
+        Icon(Icons.ChevronRight, size: 12, color: Colors.TextMuted);
+        Link(href: categoryHref, color: Colors.TextMuted, fontSize: FontSize.Label) { Text(category); }
+      }
+    }
+  }
+}

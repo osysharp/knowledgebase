@@ -22,11 +22,11 @@ public component KnowledgeSuggestingField(string label, Binding<string> value, s
   action Ask() {
     var now = value;
     if (now.Trim() == asked.Trim()) { return; }
-    var found = SuggestKnowledge(now);
+    var found = KnowledgeArticle.Suggest(now);
     // A reply for words the person has already typed past is dropped.
     if (now == value) { hits = found; asked = now; }
   }
-  action Read(string slug) { reading = KnowledgeArticleView(slug); }
+  action Read(string slug) { reading = KnowledgeArticle.View(slug); }
   action Close() { reading = null; }
   render {
     Stack(gap: 2, w: "100%") {
@@ -68,38 +68,6 @@ public component KnowledgeSuggestingField(string label, Binding<string> value, s
             Button("Back to your message", onPress: Close, tone: Tone.Primary);
           }
         }
-      }
-    }
-  }
-}
-
-/// A small search for somewhere cramped — a chat panel, a sidebar: a field, and the articles it finds right under it,
-/// as the person types. `take`: how many. With nothing found it says so and points to `fallback` ("ask us below").
-[Composable]
-[AllowAnonymous]
-public component KnowledgeQuickSearch(int take = 4, string label = "Search our help articles",
-                                      string fallback = "Nothing found — write to us and a person answers.") {
-  string q = "";
-  string asked = "";
-  List<KnowledgeHit> hits = [];
-  bool searched = false;
-  action Ask() {
-    var now = q;
-    if (KnowledgeWords(now).Count == 0) { hits = []; searched = false; asked = ""; return; }
-    if (now.Trim() == asked.Trim()) { return; }
-    var found = SearchKnowledge(now, includeTeam: false, take: take).Hits;
-    if (now == q) { hits = found; asked = now; searched = true; }
-  }
-  render {
-    Stack(gap: 2, w: "100%", role: UiRole.Search, label: label) {
-      Stack(gap: 1) {
-        Text(label, labelFor: box, fontSize: FontSize.Label, fontWeight: FontWeight.Medium, color: Colors.TextMuted);
-        Input(value: q, id: box, type: "search", placeholder: "A few words about it", label: label, onInput: Ask,
-              onEnter: Ask, debounce: 300, w: "100%");
-      }
-      if (hits.Count > 0) { KnowledgeHitList(hits, compact: true); }
-      if (searched && hits.Count == 0) {
-        Text(fallback, fontSize: FontSize.Label, color: Colors.TextMuted, animation: KitArrive);
       }
     }
   }

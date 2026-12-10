@@ -1,0 +1,5 @@
+namespace Osysharp.KnowledgeBase;
+
+/// Who reviews: publishes a version (another person's, while the settings ask for a review), sends one back with a note,
+/// and archives an article or brings it back. `policy ReviewsKnowledge => IsEditor;`
+policy ReviewsKnowledge;

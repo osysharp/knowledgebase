@@ -1,0 +1,147 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Markdown;
+
+/// A CATEGORY — the first thing a reader picks on the help centre's front page ("Getting started", "Billing").
+public entity KnowledgeCategory {
+  [Required, MaxLength(120), Translatable] string Name;
+  /// A sentence under its name.
+  [MaxLength(400), Translatable] string Description = "";
+  /// Its address — /help-centre/c/<slug>. Kept when its name changes, so a link to it keeps working.
+  [Required, Unique, MaxLength(80), Pattern("^[a-z0-9]+(-[a-z0-9]+)*$")] string Slug;
+  /// Its place on the front page, smallest first.
+  int Position;
+  /// Who reads it — a category for the team only keeps every article in it from customers.
+  KnowledgeAudience Audience = KnowledgeAudience.Everyone;
+  [ForeignKey(Category)] KnowledgeSection[] Sections;
+
+  security {
+    // Everyone — signed in or not — reads a category for everyone, and the team every one: a rule per kind of caller,
+    // so the team never asks about a category's audience. The `when` is what lets a signed-out visitor read the help
+    // centre at all: a `where` alone says which rows, not who (SECURITY-INVARIANT(a-grant-with-no-when-admits-no-signed-out-caller)).
+    allow read when IsAnonymous || IsAuthenticated where Audience == KnowledgeAudience.Everyone;
+    allow read when ReadsTeamKnowledge || WritesKnowledge || ReviewsKnowledge || ManagesKnowledge;
+    allow create, update, delete when ManagesKnowledge;
+  }
+
+  /// The categories a reader can read something in, in order — each with how many articles it holds, for the front page.
+  /// `includeTeam`: the team's own too, for a reader who may read them (marked `TeamOnly`); never for anybody else.
+  [AllowAnonymous]
+  [SuppressWarning("cost-unbounded-read")]   // the help centre's categories — each one a shelf the front page draws
+  public static List<KnowledgeShelf> Shelves(bool includeTeam = false) {
+    // Every category's count in one grouped read — the database counts, a row per category, however many categories
+    // and articles there are.
+    var counts = new Dictionary<Guid, int>();
+    var grouped = includeTeam
+      ? KnowledgeArticle.Where(a => a.FirstPublishedAt != null && a.ArchivedAt == null)
+          .GroupBy(a => a.Section.Category.Id).Select(g => new KnowledgeCategoryCount { Category = g.Key, Count = g.Count() }).ToList()
+      : KnowledgeArticle.Where(a => a.FirstPublishedAt != null && a.ArchivedAt == null && a.Audience == KnowledgeAudience.Everyone)
+          .GroupBy(a => a.Section.Category.Id).Select(g => new KnowledgeCategoryCount { Category = g.Key, Count = g.Count() }).ToList();
+    foreach (var g in grouped) { counts[g.Category] = g.Count; }
+    List<KnowledgeShelf> shelves = [];
+    foreach (var c in KnowledgeCategory.OrderBy(c => c.Position).ThenBy(c => c.Name).ToList()) {
+      if (c.Audience == KnowledgeAudience.Team && !includeTeam) { continue; }
+      var count = counts.ContainsKey(c.Id) ? counts[c.Id] : 0;
+      if (count == 0) { continue; }
+      shelves.Add(new KnowledgeShelf { Id = c.Id, Slug = c.Slug, Href = KnowledgePlaces.HelpCentrePath("c/" + c.Slug), Name = c.Name,
+                                       Description = c.Description, TeamOnly = c.Audience == KnowledgeAudience.Team, Count = count });
+    }
+    return shelves;
+  }
+
+  /// One category by its address, with its sections and their articles — null when there is nothing in it this reader
+  /// can read.
+  [AllowAnonymous]
+  [SuppressWarning("cost-unbounded-read")]   // one category's sections and articles — the category page lists every one
+  public static KnowledgeShelf? Shelf(string slug, bool includeTeam = false) {
+    var c = KnowledgeCategory.FirstOrDefault(x => x.Slug == slug);
+    if (c == null || (c.Audience == KnowledgeAudience.Team && !includeTeam)) { return null; }
+    var cid = c.Id;
+    var articles = KnowledgeArticle.Where(a => a.Section.Category.Id == cid && a.FirstPublishedAt != null && a.ArchivedAt == null)
+      .OrderBy(a => a.Position).ThenBy(a => a.Slug)
+      .Select(a => new KnowledgeShelved { Id = a.Id, Slug = a.Slug, Language = a.Language, Section = a.Section.Id,
+                                          TeamOnly = a.Audience == KnowledgeAudience.Team || a.Section.Category.Audience == KnowledgeAudience.Team })
+      .ToList();
+    var links = KnowledgeArticle.LinksFor(articles, includeTeam);
+    var shelf = new KnowledgeShelf { Id = c.Id, Slug = c.Slug, Href = KnowledgePlaces.HelpCentrePath("c/" + c.Slug), Name = c.Name,
+                                     Description = c.Description, TeamOnly = c.Audience == KnowledgeAudience.Team };
+    foreach (var s in KnowledgeSection.Where(x => x.Category.Id == cid).OrderBy(x => x.Position).ThenBy(x => x.Name).ToList()) {
+      var sid = s.Id;
+      var inSection = articles.Where(a => a.Section == sid).Select(a => a.Slug).ToList();
+      var shown = links.Where(l => inSection.Contains(l.Slug)).ToList();
+      if (shown.Count == 0) { continue; }
+      shelf.Sections.Add(new KnowledgeShelfSection { Slug = s.Slug, Name = s.Name, Description = s.Description, Articles = shown });
+      shelf.Count = shelf.Count + shown.Count;
+    }
+    return shelf.Count == 0 ? null : shelf;
+  }
+
+  /// An address made from `text`, unused by any category (or, `forSection`, any section).
+  internal static string UniqueSlug(string text, bool forSection) {
+    var made = KnowledgeArticle.UniqueSlug(text, Guid.Empty);
+    var candidate = made;
+    var n = 2;
+    while (forSection ? KnowledgeSection.Any(s => s.Slug == candidate) : KnowledgeCategory.Any(c => c.Slug == candidate)) {
+      candidate = made + "-" + n.ToString();
+      n = n + 1;
+    }
+    return candidate;
+  }
+
+  /// Add a category at the end of the front page.
+  [Server]
+  public static Guid Create(string name, string description = "", bool teamOnly = false) {
+    if (!ManagesKnowledge) { throw new ValidationException("Only a person who manages the knowledge base may change its categories and sections."); }
+    var n = name.Trim();
+    if (n == "") { throw new ValidationException("Give the category a name."); }
+    var last = KnowledgeCategory.OrderByDescending(c => c.Position).FirstOrDefault();
+    var c = new KnowledgeCategory { Name = n, Description = description.Trim(), Slug = UniqueSlug(n, false),
+                                    Position = last == null ? 1 : last.Position + 1,
+                                    Audience = teamOnly ? KnowledgeAudience.Team : KnowledgeAudience.Everyone };
+    UnitOfWork.Commit();
+    return c.Id;
+  }
+
+  /// Change a category's name, line and who reads it. Its address stays, so links to it keep working.
+  [Server]
+  public static void Change(Guid category, string name, string description, bool teamOnly) {
+    if (!ManagesKnowledge) { throw new ValidationException("Only a person who manages the knowledge base may change its categories and sections."); }
+    var c = KnowledgeCategory.FirstOrDefault(x => x.Id == category);
+    if (c == null) { throw new ValidationException("That category is gone."); }
+    if (name.Trim() == "") { throw new ValidationException("Give the category a name."); }
+    c.Name = name.Trim();
+    c.Description = description.Trim();
+    c.Audience = teamOnly ? KnowledgeAudience.Team : KnowledgeAudience.Everyone;
+    UnitOfWork.Commit();
+  }
+
+  /// Move a category one place earlier (`earlier`) or later on the front page.
+  [SuppressWarning("cost-unbounded-read")]   // the help centre's categories, to swap two neighbours
+  [Server]
+  public static void Reorder(Guid category, bool earlier) {
+    if (!ManagesKnowledge) { throw new ValidationException("Only a person who manages the knowledge base may change its categories and sections."); }
+    var all = KnowledgeCategory.OrderBy(c => c.Position).ThenBy(c => c.Name).ToList();
+    var i = all.FindIndex(c => c.Id == category);
+    var j = earlier ? i - 1 : i + 1;
+    if (i < 0 || j < 0 || j >= all.Count) { return; }
+    var moved = all[i];
+    all.RemoveAt(i);
+    all.Insert(j, moved);
+    var p = 1;
+    foreach (var c in all) { c.Position = p; p = p + 1; }
+    UnitOfWork.Commit();
+  }
+
+  /// Delete a category with no sections in it.
+  [Server]
+  public static void DeleteIfEmpty(Guid category) {
+    if (!ManagesKnowledge) { throw new ValidationException("Only a person who manages the knowledge base may change its categories and sections."); }
+    var c = KnowledgeCategory.FirstOrDefault(x => x.Id == category);
+    if (c == null) { return; }
+    if (KnowledgeSection.Any(s => s.Category.Id == category)) {
+      throw new ValidationException("Delete or move its sections first.");
+    }
+    c.Delete();
+    UnitOfWork.Commit();
+  }
+}

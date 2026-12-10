@@ -1,0 +1,35 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Markdown;
+
+//
+// The writers' and reviewers' view: every article in every stage, by language. The desk's pages read these as LIVE
+// projections (so a step applied after its commit shows the moment it is), under the reader's own rules — a person who
+// neither writes nor reviews reads nothing here. The pure functions below turn them into what the pages show.
+
+/// An article, as the desk reads it.
+public class KnowledgeArticleHead {
+  public Guid Id = Guid.Empty;
+  public string Slug = "";
+  public string Language = "";
+  public KnowledgeAudience Audience = KnowledgeAudience.Everyone;
+  public bool CategoryTeamOnly;
+  public Guid Section = Guid.Empty;
+  public string SectionName = "";
+  public string CategoryName = "";
+  public bool Archived;
+  public bool EverPublished;
+
+  /// How many articles the desk's list reads at a time; "Show more" reads the next window.
+  public const int DeskWindow = 50;
+
+  /// Is `article` in the desk's list `list`?
+  internal static bool IsInList(KnowledgeArticleHead article, List<KnowledgeVersionHead> versions, KnowledgeDeskList list) {
+    if (list == KnowledgeDeskList.All) { return true; }
+    if (list == KnowledgeDeskList.Archived) { return article.Archived; }
+    var mine = versions.Where(v => v.Article == article.Id).ToList();
+    if (list == KnowledgeDeskList.Drafts) { return mine.Any(v => v.Stage == KnowledgeStage.Draft); }
+    if (list == KnowledgeDeskList.InReview) { return mine.Any(v => v.Stage == KnowledgeStage.InReview); }
+    return !article.Archived && mine.Any(v => v.Stage == KnowledgeStage.Published);
+  }
+}

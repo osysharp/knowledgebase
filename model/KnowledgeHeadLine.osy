@@ -1,0 +1,21 @@
+namespace Osysharp.KnowledgeBase;
+
+/// One public version of an article or a category, as a page's head reads it.
+public class KnowledgeHeadLine {
+  public string Language = "";
+  public string Title = "";
+  public string Summary = "";
+  public DateTime? At;
+  public string Category = "";
+  public string CategorySlug = "";
+
+  /// The head line in the reader's language — theirs, else the app's own language, else the first.
+  [Server]
+  public static KnowledgeHeadLine ForReader(List<KnowledgeHeadLine> lines, string reader) {
+    var primary = reader.Contains("-") ? reader.Substring(0, reader.IndexOf("-")) : reader;
+    return lines.FirstOrDefault(l => l.Language == reader)
+        ?? lines.FirstOrDefault(l => l.Language == primary)
+        ?? lines.FirstOrDefault(l => l.Language == App.Languages[0])
+        ?? lines[0];
+  }
+}

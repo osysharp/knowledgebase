@@ -1,0 +1,140 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Identity;
+using Osysharp.Stemming;
+
+/// ONE STEP somebody took with an article — the review trail and the only way a version moves. Made by the person
+/// taking it, under the step's rule; applied after the commit by `KnowledgeStepping`, which checks it again against the
+/// version as it is then.
+public entity KnowledgeStep {
+  [Required] KnowledgeArticle Article;
+  /// The version it moves — none for an archive or a restore.
+  KnowledgeRevision? Revision;
+  KnowledgeStepKind Kind;
+  /// What the person said with it — a reviewer's "what to change", a writer's note to the reviewer.
+  [Classification(Personal.Content), MaxLength(2000)] string? Note;
+  /// Who took it — the person signed in when it was made.
+  [Classification(Personal.Identity)] Principal? By;
+  DateTime At;
+  KnowledgeStepState State;                          // no default — KnowledgeStepping owns it
+  /// Why it was refused, for the person who took it.
+  [MaxLength(300)] string? Problem;
+
+  security {
+    allow read when WritesKnowledge || ReviewsKnowledge || ManagesKnowledge;
+    // SECURITY-INVARIANT(knowledge-published-only-by-a-reviewer-step) — the request half: a writer sends and takes
+    // back; only a reviewer publishes, sends back, archives and restores. Each as themselves.
+    allow create where By == user
+      && (((WritesKnowledge || ReviewsKnowledge) && (Kind == KnowledgeStepKind.Submit || Kind == KnowledgeStepKind.TakeBack))
+          || (ReviewsKnowledge && (Kind == KnowledgeStepKind.Publish || Kind == KnowledgeStepKind.SendBack
+                                   || Kind == KnowledgeStepKind.Archive || Kind == KnowledgeStepKind.Restore)));
+    deny create where Problem != null;
+    deny update;
+    deny delete;
+  }
+
+  /// Apply `step` — checked against the version and the settings as they are now. Answers whether it was applied; a
+  /// refusal says why on the step.
+  [SuppressWarning("cost-unbounded-read")]   // one article's published versions — one per language
+  public bool Apply() {
+    var now = DateTime.UtcNow;
+    var article = this.Article;
+
+    if (this.Kind == KnowledgeStepKind.Archive || this.Kind == KnowledgeStepKind.Restore) {
+      var archive = this.Kind == KnowledgeStepKind.Archive;
+      if (archive && article.ArchivedAt != null) { this.Problem = "It is already archived."; return false; }
+      if (!archive && article.ArchivedAt == null) { this.Problem = "It is not archived."; return false; }
+      article.ArchivedAt = archive ? now : null;
+      // Out of the meaning index while archived, back in when it returns — as it is out of every search.
+      var archived = article.Id;
+      foreach (var v in KnowledgeRevision.Where(x => x.Article.Id == archived && x.Stage == KnowledgeStage.Published).ToList()) {
+        v.MeaningText = archive ? null : v.SearchText;
+      }
+      Log.Information("Knowledge: " + (archive ? "archived " : "brought back ") + article.Slug + ".");
+      if (archive) { Raise(new ArticleArchived { Article = article }); } else { Raise(new ArticleRestored { Article = article }); }
+      return true;
+    }
+
+    var r = this.Revision;
+    if (r == null) { this.Problem = "Which version? This step names none."; return false; }
+    if (r.Article.Id != article.Id) { this.Problem = "That version is another article's."; return false; }
+
+    if (this.Kind == KnowledgeStepKind.Submit) {
+      if (r.Stage != KnowledgeStage.Draft) { this.Problem = "Only a draft can be sent for review — this one is " + r.Stage.Label.ToLower() + "."; return false; }
+      if (r.Title.Trim() == "") { this.Problem = "Give it a title first."; return false; }
+      if (r.BodyMarkdown().Trim() == "") { this.Problem = "Write something first — the article is empty."; return false; }
+      r.Stage = KnowledgeStage.InReview;
+      r.SubmittedAt = now;
+      Raise(new ArticleSentForReview { Revision = r });
+      return true;
+    }
+
+    if (this.Kind == KnowledgeStepKind.TakeBack) {
+      if (r.Stage != KnowledgeStage.InReview) { this.Problem = "It is not in review."; return false; }
+      r.Stage = KnowledgeStage.Draft;
+      return true;
+    }
+
+    if (this.Kind == KnowledgeStepKind.SendBack) {
+      if (r.Stage != KnowledgeStage.InReview) { this.Problem = "Only a version in review can be sent back."; return false; }
+      if ((this.Note ?? "").Trim() == "") { this.Problem = "Say what to change — the writer reads it."; return false; }
+      r.Stage = KnowledgeStage.Draft;
+      Raise(new ArticleSentBack { Revision = r, Step = this });
+      return true;
+    }
+
+    // Publish.
+    var rules = KnowledgeRules.Now();
+    if (r.Stage == KnowledgeStage.Published) { this.Problem = "It is already published."; return false; }
+    if (r.Stage == KnowledgeStage.Superseded) { this.Problem = "A later version replaced it — start a new draft from it instead."; return false; }
+    if (rules.RequireReview) {
+      // Guarded by tests/review.test.osy `while_review_is_on_nobody_publishes_their_own_words`.
+      if (r.Stage != KnowledgeStage.InReview) { this.Problem = "Send it for review first — a reviewer publishes it."; return false; }
+      if (this.By != null && r.Author != null && this.By.Id == r.Author.Id) {
+        this.Problem = "Somebody else reviews what you wrote.";
+        return false;
+      }
+    }
+    if (r.Title.Trim() == "") { this.Problem = "Give it a title first."; return false; }
+    var words = r.BodyMarkdown();
+    if (words.Trim() == "") { this.Problem = "Write something first — the article is empty."; return false; }
+    var language = r.Language;
+    var articleId = article.Id;
+    var number = r.Number;
+    foreach (var earlier in KnowledgeRevision.Where(x => x.Article.Id == articleId && x.Language == language
+                                                      && x.Stage == KnowledgeStage.Published).ToList()) {
+      earlier.Stage = KnowledgeStage.Superseded;
+      earlier.SupersededAt = now;
+      earlier.MeaningText = null;
+    }
+    r.Stage = KnowledgeStage.Published;
+    r.PublishedAt = now;
+    r.PublishedBy = this.By;
+    if (r.SubmittedAt == null) { r.SubmittedAt = now; }
+    r.SearchText = KnowledgeRevision.SearchableText(r.Title, r.Summary, words);
+    r.SearchStems = new Stemmer().StemText(r.SearchText, r.Language);
+    r.MeaningText = article.ArchivedAt == null ? r.SearchText : null;
+    if (article.FirstPublishedAt == null) { article.FirstPublishedAt = now; }
+    Log.Information("Knowledge: published " + article.Slug + " (" + language + ") version " + number + ".");
+    Raise(new ArticlePublished { Revision = r });
+    return true;
+  }
+}
+
+/// Applies each step after the commit that made it — as the app, which alone moves a version.
+public workflow KnowledgeStepping {
+  Tracks    = KnowledgeStep.State;
+  Autostart = true;
+  Initial   = Waiting;
+
+  state Waiting {
+    Expire { Within = TimeSpan.Zero; Accrues = false; }
+    on Expire {
+      if (this.Item.Apply()) { goto Applied; }
+      goto Refused;
+    }
+  }
+
+  terminal success Applied { }
+  terminal cancel Refused { }
+}

@@ -1,0 +1,11 @@
+namespace Osysharp.KnowledgeBase;
+
+/// What a search found, and how it searched.
+public class KnowledgeResults {
+  public string Query = "";
+  public List<KnowledgeHit> Hits = [];
+  /// No article has every word — these have some of them.
+  public bool Loosened;
+  /// A search by meaning could not run, and why (no embedder is set up) — "" when it ran.
+  public string Unavailable = "";
+}

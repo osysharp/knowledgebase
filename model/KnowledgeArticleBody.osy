@@ -1,0 +1,24 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// An article's words — with a line saying so when it is for the team only or not in the reader's language, and set in
+/// its own language's direction (an English article in an Arabic page reads left to right).
+[Composable]
+internal component KnowledgeArticleBody(KnowledgeArticleView view) {
+  render {
+    Stack(gap: 4, w: "100%") {
+      if (view.TeamOnly) {
+        Alert("Only the team reads this article — customers never see it, here or in a search.", tone: Tone.Warning);
+      }
+      if (view.InAnotherLanguage) {
+        Alert("This article is not in your language yet — here it is in the language it was written in.", tone: Tone.Default);
+      }
+      Box(flowDirection: view.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight, w: "100%", maxW: "720px",
+          label: view.Title) {
+        Markdown(view.Body);
+      }
+    }
+  }
+}

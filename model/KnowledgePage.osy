@@ -1,0 +1,41 @@
+namespace Osysharp.KnowledgeBase;
+
+/// What a help-centre page shows — its places, and the part it is: the front page's shelves and recent articles, a
+/// category, an article, or search results.
+public class KnowledgePage {
+  public KnowledgePlaces Places = new KnowledgePlaces();
+  public List<KnowledgeShelf> Shelves = [];
+  public List<KnowledgeLink> Recent = [];
+  public KnowledgeShelf? Shelf;
+  public KnowledgeArticleView Article = new KnowledgeArticleView();
+  public KnowledgeResults Results = new KnowledgeResults();
+
+  /// The front page — the categories and what changed lately (the team's own too, for the team).
+  [AllowAnonymous]
+  [Server]
+  public static KnowledgePage ForFront() {
+    return new KnowledgePage { Places = KnowledgePlaces.Now(), Shelves = KnowledgeCategory.Shelves(includeTeam: true),
+                               Recent = KnowledgeArticle.Recent(6, includeTeam: true) };
+  }
+
+  /// A category's page.
+  [AllowAnonymous]
+  [Server]
+  public static KnowledgePage ForCategory(string slug) {
+    return new KnowledgePage { Places = KnowledgePlaces.Now(), Shelf = KnowledgeCategory.Shelf(slug, includeTeam: true) };
+  }
+
+  /// An article's page.
+  [AllowAnonymous]
+  [Server]
+  public static KnowledgePage ForArticle(string slug) {
+    return new KnowledgePage { Places = KnowledgePlaces.Now(), Article = KnowledgeArticle.View(slug) };
+  }
+
+  /// The search page — the public articles only, whoever searches.
+  [AllowAnonymous]
+  [Server]
+  public static KnowledgePage ForSearch(string query) {
+    return new KnowledgePage { Places = KnowledgePlaces.Now(), Results = KnowledgeArticle.Search(query, includeTeam: false) };
+  }
+}

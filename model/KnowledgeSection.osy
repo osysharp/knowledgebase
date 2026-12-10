@@ -1,0 +1,86 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Markdown;
+
+/// A SECTION of a category — a short list of articles under one heading ("Signing in", "Invoices and receipts").
+public entity KnowledgeSection {
+  [Required] KnowledgeCategory Category;
+  [Required, MaxLength(120), Translatable] string Name;
+  [MaxLength(400), Translatable] string Description = "";
+  [Required, Unique, MaxLength(80), Pattern("^[a-z0-9]+(-[a-z0-9]+)*$")] string Slug;
+  int Position;
+  [ForeignKey(Section)] KnowledgeArticle[] Articles;
+
+  security {
+    allow read when IsAnonymous || IsAuthenticated where Category.Audience == KnowledgeAudience.Everyone;
+    allow read when ReadsTeamKnowledge || WritesKnowledge || ReviewsKnowledge || ManagesKnowledge;
+    allow create, update, delete when ManagesKnowledge;
+  }
+
+  /// Start an article from the desk — answers its desk address, to open it.
+  [Server]
+  public static string StartArticle(Guid section, string title, bool teamOnly) {
+    if (!WritesKnowledge && !ReviewsKnowledge) { throw new ValidationException("Only a writer or a reviewer of the knowledge base may change its articles."); }
+    var s = KnowledgeSection.FirstOrDefault(x => x.Id == section);
+    if (s == null) { throw new ValidationException("Choose where it goes — a category's section."); }
+    var draft = s.NewArticle(title, audience: teamOnly ? KnowledgeAudience.Team : KnowledgeAudience.Everyone);
+    return KnowledgePlaces.DeskPath("a/" + draft.Article.Id.ToString());
+  }
+
+  /// Add a section at the end of a category.
+  [Server]
+  public static Guid Create(Guid category, string name, string description = "") {
+    if (!ManagesKnowledge) { throw new ValidationException("Only a person who manages the knowledge base may change its categories and sections."); }
+    var c = KnowledgeCategory.FirstOrDefault(x => x.Id == category);
+    if (c == null) { throw new ValidationException("That category is gone."); }
+    var n = name.Trim();
+    if (n == "") { throw new ValidationException("Give the section a name."); }
+    var last = KnowledgeSection.Where(s => s.Category.Id == category).OrderByDescending(s => s.Position).FirstOrDefault();
+    var s = new KnowledgeSection { Category = c, Name = n, Description = description.Trim(), Slug = KnowledgeCategory.UniqueSlug(n, true),
+                                   Position = last == null ? 1 : last.Position + 1 };
+    UnitOfWork.Commit();
+    return s.Id;
+  }
+
+  /// Change a section's name and line.
+  [Server]
+  public static void Change(Guid section, string name, string description) {
+    if (!ManagesKnowledge) { throw new ValidationException("Only a person who manages the knowledge base may change its categories and sections."); }
+    var s = KnowledgeSection.FirstOrDefault(x => x.Id == section);
+    if (s == null) { throw new ValidationException("That section is gone."); }
+    if (name.Trim() == "") { throw new ValidationException("Give the section a name."); }
+    s.Name = name.Trim();
+    s.Description = description.Trim();
+    UnitOfWork.Commit();
+  }
+
+  /// Delete a section with no articles in it.
+  [Server]
+  public static void DeleteIfEmpty(Guid section) {
+    if (!ManagesKnowledge) { throw new ValidationException("Only a person who manages the knowledge base may change its categories and sections."); }
+    var s = KnowledgeSection.FirstOrDefault(x => x.Id == section);
+    if (s == null) { return; }
+    if (KnowledgeArticle.Any(a => a.Section.Id == section)) {
+      throw new ValidationException("Move its articles to another section first — a section with articles is not deleted.");
+    }
+    s.Delete();
+    UnitOfWork.Commit();
+  }
+
+  /// Start an article in `section`, with its first draft: written in `language` (the app's own language when empty), for
+  /// `audience`, at the address `slug` (made from the title when empty, and kept unique). Answers the draft to write in.
+  public KnowledgeRevision NewArticle(string title, string language = "",
+                                               KnowledgeAudience audience = KnowledgeAudience.Everyone, string slug = "") {
+    var heading = title.Trim();
+    if (heading == "") { throw new ValidationException("Give the article a title — readers find it by it."); }
+    if (heading.Length > 200) { throw new ValidationException("Keep the title under 200 characters."); }
+    var lang = KnowledgeArticle.LanguageOrSource(language);
+    var address = KnowledgeArticle.UniqueSlug(slug.Trim() == "" ? heading : slug, Guid.Empty);
+    var me = Session.CurrentUser;
+    var article = new KnowledgeArticle { Section = this, Slug = address, Audience = audience, Language = lang, Author = me,
+                                         Position = this.Articles.Count() };
+    var draft = new KnowledgeRevision { Article = article, Language = lang, Number = 1, Title = heading, Author = me };
+    UnitOfWork.Commit();
+    return draft;
+  }
+}

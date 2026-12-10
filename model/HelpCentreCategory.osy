@@ -1,0 +1,7 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// One category: its name, its sections and their articles.
+public abstract component HelpCentreCategory(string slug);

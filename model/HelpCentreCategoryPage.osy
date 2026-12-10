@@ -1,0 +1,22 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// A category.
+[Route("/help-centre/c/{slug}")]
+[Layout(HelpCentreLayout)]
+[AllowAnonymous]
+[Title("Help centre")]
+public component HelpCentreCategoryPage(string slug) {
+  // The slug is unique: one category, or none.
+  var shelves = KnowledgeCategory.Where(c => c.Slug == slug && c.Audience == KnowledgeAudience.Everyone)
+    .Select(c => new KnowledgeHeadLine { Title = c.Name, Summary = c.Description }).Take(1).ToList();
+  head {
+    Title = shelves.Count == 0 ? "Not found" : shelves[0].Title;
+    Description = shelves.Count == 0 || shelves[0].Summary == "" ? null : shelves[0].Summary;
+    Canonical = "/help-centre/c/" + slug;
+    NoIndex = shelves.Count == 0;
+  }
+  render { HelpCentreCategory(slug); }
+}

@@ -1,0 +1,13 @@
+namespace Osysharp.KnowledgeBase;
+
+/// Where one version of an article stands. ⚠ Appended, never inserted.
+public enum KnowledgeStage {
+  /// Being written — the only stage whose words can change.
+  [Label("Draft")] Draft,
+  /// Sent for review: waiting for a reviewer to publish it or send it back.
+  [Label("In review")] InReview,
+  /// What readers of its language read now. One per article and language.
+  [Label("Published")] Published,
+  /// Published once, and replaced by a later version.
+  [Label("Earlier version")] Superseded,
+}

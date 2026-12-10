@@ -1,0 +1,5 @@
+namespace Osysharp.KnowledgeBase;
+
+/// A version was published — it is what readers of its language read now.
+[Event("Article published")]
+public sealed class ArticlePublished { public KnowledgeRevision Revision; }

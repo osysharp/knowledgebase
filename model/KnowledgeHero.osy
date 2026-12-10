@@ -1,0 +1,24 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// The band at the top of the front page and the search page: the help centre's name, a question, and the search.
+[Composable]
+internal component KnowledgeHero(string name, string question, string query) {
+  render {
+    Box(w: "100%", bg: Colors.Primary.Subtle, borderBW: 1, border: Colors.Border, py: 12, px: 5) {
+      Stack(gap: 5, w: "100%", maxW: "720px", mx: "auto", align: Align.Center) {
+        Stack(gap: 2, align: Align.Center) {
+          if (name != "") {
+            Text(name, fontSize: FontSize.Label, fontWeight: FontWeight.Semibold, color: Colors.Primary.Strong,
+                 letterSpacing: "0.04em", textTransform: TextTransform.Uppercase);
+          }
+          Text(question, fontSize: FontSize.Title, fontWeight: FontWeight.Semibold, letterSpacing: "-0.02em",
+               textAlign: TextAlign.Center);
+        }
+        KnowledgeSearchBox(query);
+      }
+    }
+  }
+}

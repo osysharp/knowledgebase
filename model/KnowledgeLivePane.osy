@@ -1,0 +1,39 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.MarkdownEditor;
+
+/// What readers of this language read now, with a way to change it.
+[Composable]
+internal component KnowledgeLivePane(KnowledgeArticleHead a, KnowledgeVersionHead live, string language) {
+  string problem = "";
+  action Edit() {
+    problem = "";
+    try { KnowledgeArticle.OpenDraft(a.Id, language); } catch (Exception ex) { problem = ex.Message; }
+  }
+  render {
+    Stack(gap: 4, w: "100%") {
+      Card() {
+        Stack(gap: 3) {
+          Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+            Badge(a.Archived ? "Archived" : "Published", tone: a.Archived ? Tone.Ghost : Tone.Success);
+            Text(live.PublishedAt == null ? $"Version {live.Number}"
+                   : (live.PublishedBy != "" ? $"Version {live.Number} · published {live.PublishedAt.Value:d MMMM yyyy} by {live.PublishedBy}"
+                                             : $"Version {live.Number} · published {live.PublishedAt.Value:d MMMM yyyy}"),
+                 fontSize: FontSize.Label, color: Colors.TextMuted);
+          }
+          Stack(gap: 1) {
+            Text(live.Title, fontSize: FontSize.Heading, fontWeight: FontWeight.Semibold);
+            if (live.Summary != "") { Text(live.Summary, color: Colors.TextSecondary); }
+          }
+          if (problem != "") { Alert(problem, tone: Tone.Danger); }
+          Row(gap: 2) { Button("Edit — start version " + (live.Number + 1), onPress: Edit, tone: Tone.Primary); }
+        }
+      }
+      Box(w: "100%", rounded: Radius.Lg, border: Colors.Border, borderW: 1, bg: Colors.Surface,
+          flowDirection: KnowledgeArticle.RightToLeft(language) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight) {
+        MarkdownEditor(ownerType: "KnowledgeRevision", ownerId: live.Id, property: "Body", readOnly: true);
+      }
+    }
+  }
+}

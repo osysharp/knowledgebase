@@ -1,0 +1,7 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// The kit's frame: the page, and nothing around it.
+public component KnowledgeBareFrame() : HelpCentreFrame { render { Box(w: "100%", minH: "100vh", bg: Colors.Bg) { Slot; } } }

@@ -1,0 +1,205 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Identity;
+using Osysharp.Markdown;
+using Osysharp.Memory;
+
+/// ONE VERSION of an article in one language — its title, a line about it, and its words.
+///
+/// A draft is the only version whose words change. Sending it for review, publishing it and sending it back are steps
+/// (`KnowledgeStep`); publishing makes it what readers of its language read, and the version it replaces becomes an
+/// earlier version, kept and readable by the team.
+///
+/// SECURITY-INVARIANT(knowledge-published-only-by-a-reviewer-step): `Stage` changes only by an applied step — a
+/// version is published only by a reviewer's step, never by an edit, and while review is on, never by the person who
+/// wrote it. Guarded by tests/review.test.osy `a_draft_is_never_published_by_an_edit` and
+/// `while_review_is_on_nobody_publishes_their_own_words`.
+[Title(Title)]
+public entity KnowledgeRevision {
+  [CreatedAt] DateTime? CreatedAt;
+  [Required] KnowledgeArticle Article;
+  /// Its language — BCP-47, one the app speaks ("en", "sv").
+  [Required, MaxLength(20)] string Language;
+  /// Its number among the article's versions in this language: 1, 2, 3…
+  int Number;
+  [Required, MaxLength(200)] string Title;
+  /// One line about it — under its title, in a search result and as a search engine's snippet.
+  [MaxLength(400)] string Summary = "";
+  Markdown Body;
+  /// What changed, in the writer's words — the version's line in the history.
+  [MaxLength(300)] string ChangeNote = "";
+  KnowledgeStage Stage = KnowledgeStage.Draft;
+  /// The version it was started from — its language's last published one, or the original it translates.
+  KnowledgeRevision? From;
+  /// Who wrote it.
+  [Classification(Personal.Identity)] Principal? Author;
+  DateTime? SubmittedAt;
+  DateTime? PublishedAt;
+  /// Who published it.
+  [Classification(Personal.Identity)] Principal? PublishedBy;
+  DateTime? SupersededAt;
+  /// Its words as plain text, written when it is published — what a search matches and ranks.
+  [Searchable(Entity), MaxLength(200000)] string SearchText = "";
+  /// The same words in their base forms, in its own language (`Osysharp.Stemming`) — what lets a search for
+  /// "betalningen" find a version that says "betalningar". Written with `SearchText`.
+  [Searchable(Entity), MaxLength(200000)] string SearchStems = "";
+  /// Its words while it is the published version of an article that is not archived — indexed by MEANING (the app's
+  /// embedder), so a search finds what an article is about whatever words it uses. Cleared when it is superseded or its
+  /// article archived: only what a reader may be shown is ever in that index.
+  [Searchable(Memory), MaxLength(200000)] string? MeaningText;
+
+  security {
+    // The published version of an article the reader may read (see KnowledgeArticle); every version for writers and
+    // reviewers. A rule per kind of caller.
+    allow read when IsAnonymous || IsAuthenticated
+      where Stage == KnowledgeStage.Published && Article.ArchivedAt == null
+                  && Article.Audience == KnowledgeAudience.Everyone
+                  && Article.Section.Category.Audience == KnowledgeAudience.Everyone;
+    allow read when ReadsTeamKnowledge where Stage == KnowledgeStage.Published && Article.ArchivedAt == null;
+    allow read when WritesKnowledge || ReviewsKnowledge || ManagesKnowledge;
+    allow create when WritesKnowledge || ReviewsKnowledge;
+    // Only a draft's words change — a version in review or published is what it was when it was sent.
+    allow update when WritesKnowledge || ReviewsKnowledge where Stage == KnowledgeStage.Draft;
+    deny create where Stage != KnowledgeStage.Draft || PublishedAt != null || SubmittedAt != null || SearchText != ""
+      || SearchStems != "" || MeaningText != null;
+    deny update Stage, Article, Language, Number, Author, SubmittedAt, PublishedAt, PublishedBy, SupersededAt, SearchText,
+      SearchStems, MeaningText;
+    // A draft may be thrown away; a version that was ever sent is history.
+    allow delete when WritesKnowledge || ReviewsKnowledge where Stage == KnowledgeStage.Draft && SubmittedAt == null;
+  }
+
+  /// A version's words — "" for a body nobody has written yet.
+  public string BodyMarkdown() {
+    string? body = this.Body;
+    return body ?? "";
+  }
+
+  /// A version's words as plain text — its title, its line and its body without the markdown's marks — for search.
+  internal static string SearchableText(string title, string summary, string body) {
+    // Emphasis marks go without a trace ("**Download PDF**." reads "Download PDF."); the rest become spaces.
+    var plain = (title + "\n" + summary + "\n" + body)
+      .Replace("*", "").Replace("~", "").Replace("`", "")
+      .Replace("#", " ").Replace("_", " ").Replace(">", " ").Replace("|", " ")
+      .Replace("[", " ").Replace("]", " ").Replace("(", " ").Replace(")", " ");
+    return plain.Length > 200000 ? plain.Substring(0, 200000) : plain;
+  }
+
+  // ── what the desk does: save, place, start, step ──────────────────────────────────────────────────────────────────────
+
+  /// Save a draft's title, line and change note — its words are saved by the editor as they are written.
+  [Server]
+  public static void SaveDraft(Guid draft, string title, string summary, string changeNote) {
+    if (!WritesKnowledge && !ReviewsKnowledge) { throw new ValidationException("Only a writer or a reviewer of the knowledge base may change its articles."); }
+    var v = KnowledgeRevision.FirstOrDefault(r => r.Id == draft);
+    if (v == null) { throw new ValidationException("That draft is gone — it was published, sent or thrown away."); }
+    if (v.Stage != KnowledgeStage.Draft) { throw new ValidationException("It is " + v.Stage.Label.ToLower() + " — take it back to change it."); }
+    var heading = title.Trim();
+    if (heading == "") { throw new ValidationException("Give it a title — readers find it by it."); }
+    if (heading.Length > 200) { throw new ValidationException("Keep the title under 200 characters."); }
+    if (summary.Trim().Length > 400) { throw new ValidationException("Keep the line under 400 characters."); }
+    if (changeNote.Trim().Length > 300) { throw new ValidationException("Keep the note under 300 characters."); }
+    v.Title = heading;
+    v.Summary = summary.Trim();
+    v.ChangeNote = changeNote.Trim();
+    UnitOfWork.Commit();
+  }
+
+  /// Start a new draft from the earlier version `version`.
+  [Server]
+  public static void RestoreAsDraft(Guid version) {
+    if (!WritesKnowledge && !ReviewsKnowledge) { throw new ValidationException("Only a writer or a reviewer of the knowledge base may change its articles."); }
+    var v = KnowledgeRevision.FirstOrDefault(x => x.Id == version);
+    if (v == null) { throw new ValidationException("That version is gone."); }
+    v.DraftAgain();
+  }
+
+  /// Throw away the draft `version` — answers where to go next: the article, or the desk when the article went with it.
+  [Server]
+  public static string DiscardFromDesk(Guid version) {
+    if (!WritesKnowledge && !ReviewsKnowledge) { throw new ValidationException("Only a writer or a reviewer of the knowledge base may change its articles."); }
+    var v = KnowledgeRevision.FirstOrDefault(x => x.Id == version);
+    if (v == null) { throw new ValidationException("That draft is gone."); }
+    var article = v.Article.Id;
+    v.Discard();
+    return KnowledgeArticle.Any(a => a.Id == article) ? "" : KnowledgePlaces.DeskPath();
+  }
+
+  // ⚑ EVERY READ HERE IS A WINDOW. A page reads what it shows — the front page a count per category and the six newest,
+  //   a category its own articles, an article itself and eight beside it, a search its best few — and reads each
+  //   version LIGHT: a list never reads an article's words, which only its own page does. Reading the whole knowledge
+  //   base on every open is what a help centre with thousands of articles cannot afford.
+
+  /// The published versions of the articles `ids`, light.
+  [SuppressWarning("cost-unbounded-read")]   // the published versions of the articles the caller names — one per language each
+  internal static List<KnowledgePublished> PublishedOf(List<Guid> ids) {
+    if (ids.Count == 0) { return []; }
+    return KnowledgeRevision.Where(r => ids.Contains(r.Article.Id) && r.Stage == KnowledgeStage.Published)
+      .Select(r => new KnowledgePublished { Id = r.Id, Article = r.Article.Id, Language = r.Language, Title = r.Title,
+                                            Summary = r.Summary, Number = r.Number, PublishedAt = r.PublishedAt })
+      .ToList();
+  }
+
+  /// Start a new draft from an earlier version — to put back what it said. Refused while a draft of that language is
+  /// being written: finish or throw away that one first.
+  public KnowledgeRevision DraftAgain() {
+    var articleId = this.Article.Id;
+    var lang = this.Language;
+    if (KnowledgeRevision.Any(r => r.Article.Id == articleId && r.Language == lang
+          && (r.Stage == KnowledgeStage.Draft || r.Stage == KnowledgeStage.InReview))) {
+      throw new ValidationException("There is already a draft in this language — finish it or throw it away first.");
+    }
+    var draft = new KnowledgeRevision { Article = this.Article, Language = lang, Number = NextNumber(articleId, lang),
+                                        Title = this.Title, Summary = this.Summary, Body = this.BodyMarkdown(), From = this,
+                                        ChangeNote = $"Back to version {this.Number}", Author = Session.CurrentUser };
+    UnitOfWork.Commit();
+    return draft;
+  }
+
+  /// Throw away a draft that was never sent for review. An article with nothing else, and never published, goes with it.
+  [SuppressWarning("cost-unbounded-read")]   // one never-published article's workflow steps, deleted with it
+  public void Discard() {
+    if (this.Stage != KnowledgeStage.Draft || this.SubmittedAt != null) {
+      throw new ValidationException("Only a draft that was never sent for review can be thrown away.");
+    }
+    var article = this.Article;
+    var articleId = article.Id;
+    var draftId = this.Id;
+    var others = KnowledgeRevision.Count(r => r.Article.Id == articleId && r.Id != draftId);
+    this.Delete();
+    if (others == 0 && article.FirstPublishedAt == null) {
+      foreach (var s in KnowledgeStep.Where(x => x.Article.Id == articleId).ToList()) { s.Delete(); }
+      article.Delete();
+    }
+    UnitOfWork.Commit();
+  }
+
+  /// The next version number of `article` in `language`.
+  internal static int NextNumber(Guid articleId, string language) {
+    var last = KnowledgeRevision.Where(r => r.Article.Id == articleId && r.Language == language).OrderByDescending(r => r.Number).FirstOrDefault();
+    return last == null ? 1 : last.Number + 1;
+  }
+
+  // ── steps: send, take back, publish, send back, archive ───────────────────────────────────────────────────────────────
+
+  /// Send a draft for review — with a note for the reviewer, if there is something to say.
+  public KnowledgeStep SendForReview(string note = "") {
+    return this.Article.TakeStep(this, KnowledgeStepKind.Submit, note);
+  }
+
+  /// Take a version back out of review, to go on writing it.
+  public KnowledgeStep TakeBack() {
+    return this.Article.TakeStep(this, KnowledgeStepKind.TakeBack, "");
+  }
+
+  /// Publish a version — one in review (a reviewer, not its writer, while review is on), or a draft when review is off.
+  [Action("Publish", Name = "Osysharp.KnowledgeBase.PublishKnowledge")]
+  public static KnowledgeStep Publish(KnowledgeRevision version, string note = "") {
+    return version.Article.TakeStep(version, KnowledgeStepKind.Publish, note);
+  }
+
+  /// Send a version in review back to its writer, saying what to change.
+  public KnowledgeStep SendBack(string note) {
+    if (note.Trim() == "") { throw new ValidationException("Say what to change — the writer reads it."); }
+    return this.Article.TakeStep(this, KnowledgeStepKind.SendBack, note);
+  }
+}

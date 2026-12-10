@@ -1,0 +1,8 @@
+namespace Osysharp.KnowledgeBase;
+
+// The kit tells nobody by itself: it raises these, and any package that sees them, or the app, hears them — after the
+// commit that made the step, as the app, so a handler may notify people or write on records of its own:
+//     [On] void TellTheEditor(ArticleSentForReview e) { Notify(EditorOnDuty(), e); }   // says "Ada sent an article for review."
+
+/// Who reads the articles only the team may read (`KnowledgeAudience.Team`) — `policy ReadsTeamKnowledge => IsStaff;`.
+policy ReadsTeamKnowledge;

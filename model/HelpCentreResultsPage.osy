@@ -1,0 +1,13 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+[Route("/help-centre/search/{query}")]
+[Layout(HelpCentreLayout)]
+[AllowAnonymous]
+[Title("Search")]
+public component HelpCentreResultsPage(string query) {
+  head { NoIndex = true; }
+  render { HelpCentreSearch(query); }
+}

@@ -1,0 +1,5 @@
+namespace Osysharp.KnowledgeBase;
+
+/// Who writes: new articles, drafts, a version in another language, and sending a draft for review.
+/// `policy WritesKnowledge => IsStaff;`
+policy WritesKnowledge;

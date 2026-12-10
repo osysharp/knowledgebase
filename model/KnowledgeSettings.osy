@@ -1,0 +1,27 @@
+namespace Osysharp.KnowledgeBase;
+
+/// Whether a version needs a second person before it is published, and how the help centre helps a person find an
+/// answer. One row, made the first time the settings page is opened; none means the defaults. The page
+/// is generated: `KnowledgeSettingsPage` at `/settings/knowledge`, which an app takes over by name.
+[Settings("Knowledge base", Authorize = ManagesKnowledge, Route = "/settings/knowledge", Order = 70, Icon = Icons.File,
+          Hint = "Whether articles are reviewed before they are published, and how the help centre suggests them.",
+          Description = "Articles are written as drafts and published as numbered versions. With review on, a version is published by somebody other than the person who wrote it.",
+          Saved = "Knowledge base settings saved.")]
+[SettingsGroup("Publishing", "Who has to see a version before readers do.")]
+[SettingsGroup("Help centre", "How a person finds an answer before they ask.")]
+public entity KnowledgeSettings {
+  [Setting("Review before publishing", Group = "Publishing", Hint = "On, a version is published by a reviewer who did not write it. Off, a reviewer may publish their own.")]
+  bool RequireReview = true;
+  [Setting("Show when an article was updated", Group = "Help centre", Hint = "The date its current version was published, under its title.")]
+  bool ShowUpdated = true;
+  [Setting("Suggestions while typing", Group = "Help centre", Hint = "How many articles are offered as a person writes to you. Zero offers none.")]
+  int Suggestions = 3;
+
+  invariant Suggestions >= 0 && Suggestions <= 8 message "Offer between none and 8 suggestions.";
+
+  security {
+    // Read by every reader of the help centre — how many suggestions, whether dates show; nothing personal is in it.
+    allow read when IsAnonymous || IsAuthenticated;
+    allow create, update when ManagesKnowledge;
+  }
+}

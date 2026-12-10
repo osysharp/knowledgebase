@@ -1,0 +1,42 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// An article, as the kit draws it — in the reader's language, or saying it is not in theirs yet.
+public component KnowledgeArticlePage(string slug) : HelpCentreArticle {
+  KnowledgePage? page = null;
+  on mount { page = KnowledgePage.ForArticle(slug); }
+  render {
+    if (page == null) {
+      Box(w: "100%", maxW: "880px", mx: "auto", px: 5, py: 8) { KnowledgeLoading(); }
+    } else {
+      if (!page!.Article.Found) {
+        KnowledgeNotHere(page!.Places, "article");
+      } else {
+        Stack(gap: 8, w: "100%", maxW: "880px", mx: "auto", px: 5, py: 8) {
+          Stack(gap: 4) {
+            KnowledgeTrail(page!.Places, page!.Article.Category, page!.Article.CategoryHref);
+            Stack(gap: 2) {
+              Text(page!.Article.Title, fontSize: FontSize.Title, fontWeight: FontWeight.Semibold, letterSpacing: "-0.02em");
+              if (page!.Article.Summary != "") {
+                Text(page!.Article.Summary, fontSize: FontSize.Subhead, color: Colors.TextSecondary);
+              }
+              if (page!.Article.ShowUpdated && page!.Article.UpdatedAt != null) {
+                Text($"Updated {page!.Article.UpdatedAt.Value:d MMMM yyyy}", fontSize: FontSize.Caption, color: Colors.TextMuted);
+              }
+            }
+          }
+          KnowledgeArticleBody(page!.Article);
+          if (page!.Article.Nearby.Count > 0) {
+            Stack(gap: 3, label: $"More in {page!.Article.Section}") {
+              Text($"More in {page!.Article.Section}", fontSize: FontSize.Subhead, fontWeight: FontWeight.Semibold);
+              KnowledgeLinkList(page!.Article.Nearby);
+            }
+          }
+          KnowledgeAskSomebody(page!.Places);
+        }
+      }
+    }
+  }
+}

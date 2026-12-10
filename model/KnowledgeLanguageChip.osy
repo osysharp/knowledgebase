@@ -1,0 +1,15 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.MarkdownEditor;
+
+/// How one language of an article stands, as a chip: "EN · Published", "SV · Draft", "AR —".
+[Composable]
+internal component KnowledgeLanguageChip(KnowledgeLanguageState l) {
+  render {
+    if (l.InReview) { Badge(l.Language.ToUpper() + " · In review", tone: Tone.Warning); }
+    if (!l.InReview && l.Draft) { Badge(l.Language.ToUpper() + " · Draft", tone: Tone.Primary); }
+    if (!l.InReview && !l.Draft && l.Published) { Badge(l.Language.ToUpper() + " · Published", tone: Tone.Success); }
+    if (!l.InReview && !l.Draft && !l.Published) { Badge(l.Language.ToUpper() + " —", tone: Tone.Ghost); }
+  }
+}

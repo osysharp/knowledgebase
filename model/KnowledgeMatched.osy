@@ -1,0 +1,10 @@
+namespace Osysharp.KnowledgeBase;
+
+/// One version a search matched, with the words a snippet is cut from.
+public class KnowledgeMatched {
+  public Guid Id = Guid.Empty;
+  public Guid Article = Guid.Empty;
+  public string Title = "";
+  public string Summary = "";
+  public string SearchText = "";
+}

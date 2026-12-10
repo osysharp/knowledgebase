@@ -1,0 +1,24 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// "Still need help?" — where the app lets a reader ask a person. Nothing when it names nowhere.
+[Composable]
+internal component KnowledgeAskSomebody(KnowledgePlaces places) {
+  render {
+    if (places.Contact != "") {
+      Row(gap: 4, p: 5, rounded: Radius.Lg, bg: Colors.Sunken, align: Align.Center, justify: Justify.Between,
+          wrap: Wrapping.Wrap, label: "Still need help?") {
+        Stack(gap: 1) {
+          Text("Still need help?", fontWeight: FontWeight.Semibold);
+          Text("A person on the team reads every question.", color: Colors.TextSecondary, fontSize: FontSize.Label);
+        }
+        Link(href: places.Contact, label: places.ContactLabel, textDecoration: TextDecoration.None) {
+          Box(px: 4, py: 2, rounded: Radius.Md, bg: Colors.Primary, color: Colors.OnPrimary, fontWeight: FontWeight.Semibold,
+              fontSize: FontSize.Label) { Text(places.ContactLabel); }
+        }
+      }
+    }
+  }
+}

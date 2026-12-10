@@ -1,0 +1,22 @@
+namespace Osysharp.KnowledgeBase;
+
+//
+// Every read here is the READER's own — the kit's rules decide what they may read, so a customer is never handed a team
+// article, a draft or an archived one, whatever a page asks for. What these add is the LANGUAGE: each article is shown
+// in the reader's language when it has a published version in it, else in the app's own language, else in the language
+// it was written in — and says so.
+
+/// A link to an article, as a list shows it — its title and line in the reader's language.
+public class KnowledgeLink {
+  public string Slug = "";
+  /// Where it opens in the help centre.
+  public string Href = "";
+  public string Title = "";
+  public string Summary = "";
+  /// The language the title is in — not the reader's when the article has no version in theirs.
+  public string Language = "";
+  public bool InAnotherLanguage;
+  /// For the team only.
+  public bool TeamOnly;
+  public DateTime? UpdatedAt;
+}

@@ -1,0 +1,459 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Identity;
+using Osysharp.Markdown;
+using Osysharp.Memory;
+using Osysharp.Stemming;
+
+/// An ARTICLE — one answer, in every language it is written in. What it SAYS is in its versions
+/// (`KnowledgeRevision`): numbered, one draft at a time per language, and one published per language.
+///
+/// SECURITY-INVARIANT(knowledge-team-articles-never-reach-a-customer): an article — and every version of it — is read
+/// by a person outside the team only while it is published, not archived, and both its audience and its category's
+/// are Everyone. Guarded by tests/audience.test.osy
+/// `a_team_article_is_never_read_by_a_customer_or_found_by_their_search`.
+public entity KnowledgeArticle {
+  [Required] KnowledgeSection Section;
+  /// Its address — /help-centre/a/<slug> — the same in every language, so a shared link works for every reader.
+  [Required, Unique, MaxLength(120), Pattern("^[a-z0-9]+(-[a-z0-9]+)*$")] string Slug;
+  KnowledgeAudience Audience = KnowledgeAudience.Everyone;
+  /// Its place in its section, smallest first.
+  int Position;
+  /// The language it was first written in — what a reader whose own language has no version reads.
+  [Required, MaxLength(20)] string Language;
+  /// Who started it.
+  [Classification(Personal.Identity)] Principal? Author;
+  /// When a version of it was first published — readers outside the team never read an article before.
+  DateTime? FirstPublishedAt;
+  /// Archived: no reader outside the writers and reviewers reads it, and it is in no search. Its versions are kept.
+  DateTime? ArchivedAt;
+  [ForeignKey(Article)] KnowledgeRevision[] Revisions;
+
+  security {
+    // A published, unarchived article whose audience (and its category's) is everyone's; for the team every published
+    // one; for writers and reviewers every one. A rule per kind of caller.
+    allow read when IsAnonymous || IsAuthenticated
+      where FirstPublishedAt != null && ArchivedAt == null
+                  && Audience == KnowledgeAudience.Everyone && Section.Category.Audience == KnowledgeAudience.Everyone;
+    allow read when ReadsTeamKnowledge where FirstPublishedAt != null && ArchivedAt == null;
+    allow read when WritesKnowledge || ReviewsKnowledge || ManagesKnowledge;
+    allow create, update when WritesKnowledge || ReviewsKnowledge;
+    // Published and archived are the steps' to set (`KnowledgeStep`), never an edit's.
+    deny create where FirstPublishedAt != null || ArchivedAt != null;
+    deny update FirstPublishedAt, ArchivedAt, Language, Author;
+    // An article that was never published may be thrown away; one that was is archived instead.
+    allow delete when WritesKnowledge || ReviewsKnowledge where FirstPublishedAt == null;
+  }
+
+  /// Move an article to another section, or change who reads it.
+  [Server]
+  public static void Place(Guid article, Guid section, KnowledgeAudience audience) {
+    if (!WritesKnowledge && !ReviewsKnowledge) { throw new ValidationException("Only a writer or a reviewer of the knowledge base may change its articles."); }
+    var a = KnowledgeArticle.FirstOrDefault(x => x.Id == article);
+    var s = KnowledgeSection.FirstOrDefault(x => x.Id == section);
+    if (a == null || s == null) { throw new ValidationException("That article or section is gone."); }
+    a.Section = s;
+    a.Audience = audience;
+    UnitOfWork.Commit();
+  }
+
+  /// The draft in `language` of `article` — the one being written, or a new one — for the desk's "Start" and "Edit".
+  [Server]
+  public static void OpenDraft(Guid article, string language) {
+    if (!WritesKnowledge && !ReviewsKnowledge) { throw new ValidationException("Only a writer or a reviewer of the knowledge base may change its articles."); }
+    var a = KnowledgeArticle.FirstOrDefault(x => x.Id == article);
+    if (a == null) { throw new ValidationException("That article is gone."); }
+    a.Draft(language);
+  }
+
+  /// Take a step from the desk, on the version `version` of an article (or on the article, for archive and restore).
+  [Server]
+  public static void TakeDeskStep(Guid article, Guid version, KnowledgeStepKind kind, string note = "") {
+    if (!WritesKnowledge && !ReviewsKnowledge) { throw new ValidationException("Only a writer or a reviewer of the knowledge base may change its articles."); }
+    var a = KnowledgeArticle.FirstOrDefault(x => x.Id == article);
+    if (a == null) { throw new ValidationException("That article is gone."); }
+    if (kind == KnowledgeStepKind.Archive) { Archive(a, note); return; }
+    if (kind == KnowledgeStepKind.Restore) { Restore(a); return; }
+    var v = KnowledgeRevision.FirstOrDefault(x => x.Id == version);
+    if (v == null) { throw new ValidationException("That version is gone."); }
+    if (kind == KnowledgeStepKind.Submit) { v.SendForReview(note); return; }
+    if (kind == KnowledgeStepKind.TakeBack) { v.TakeBack(); return; }
+    if (kind == KnowledgeStepKind.Publish) { KnowledgeRevision.Publish(v, note); return; }
+    v.SendBack(note);
+  }
+
+  /// The version of an article to show a reader of `reader` — theirs, else the app's own language, else the article's
+  /// original, else any. `published` is the article's published versions (one per language).
+  internal static KnowledgePublished? VersionFor(List<KnowledgePublished> published, string reader, string original) {
+    if (published.Count == 0) { return null; }
+    var exact = published.FirstOrDefault(r => r.Language == reader);
+    if (exact != null) { return exact; }
+    // "sv-SE" reads "sv".
+    var primary = reader.Contains("-") ? reader.Substring(0, reader.IndexOf("-")) : reader;
+    var near = published.FirstOrDefault(r => r.Language == primary || r.Language.StartsWith(primary + "-"));
+    if (near != null) { return near; }
+    var source = App.Languages[0];
+    return published.FirstOrDefault(r => r.Language == source)
+        ?? published.FirstOrDefault(r => r.Language == original)
+        ?? published.OrderBy(r => r.Language).First();
+  }
+
+  /// Is `language` written right to left — Arabic, Hebrew, Persian, Urdu and their kin?
+  internal static bool RightToLeft(string? language) {
+    if (language == null) { return false; }     // no version open yet: a page asks before it has one
+    var primary = language.Contains("-") ? language.Substring(0, language.IndexOf("-")) : language;
+    return primary == "ar" || primary == "he" || primary == "fa" || primary == "ur" || primary == "ps" || primary == "yi"
+        || primary == "dv" || primary == "ckb" || primary == "sd" || primary == "ug";
+  }
+
+  /// Is `language` other than the reader's?
+  internal static bool OtherLanguage(string language, string reader) {
+    var primary = reader.Contains("-") ? reader.Substring(0, reader.IndexOf("-")) : reader;
+    return language != reader && language != primary && !language.StartsWith(primary + "-");
+  }
+
+  /// `articles` as links in the reader's language, in their order — the team's own only when `includeTeam`.
+  internal static List<KnowledgeLink> LinksFor(List<KnowledgeShelved> articles, bool includeTeam) {
+    var reader = Session.Language;
+    var shown = articles.Where(a => includeTeam || !a.TeamOnly).ToList();
+    var published = KnowledgeRevision.PublishedOf(shown.Select(a => a.Id).ToList());
+    List<KnowledgeLink> links = [];
+    foreach (var a in shown) {
+      var aid = a.Id;
+      var v = VersionFor(published.Where(r => r.Article == aid).ToList(), reader, a.Language);
+      if (v == null) { continue; }
+      links.Add(new KnowledgeLink { Slug = a.Slug, Href = KnowledgePlaces.HelpCentrePath("a/" + a.Slug), Title = v.Title, Summary = v.Summary,
+                                    Language = v.Language, InAnotherLanguage = OtherLanguage(v.Language, reader),
+                                    TeamOnly = a.TeamOnly, UpdatedAt = v.PublishedAt });
+    }
+    return links;
+  }
+
+  /// One article for its page, by its address — in the reader's language, or the nearest there is.
+  [AllowAnonymous]
+  public static KnowledgeArticleView View(string slug) {
+    var reader = Session.Language;
+    var view = new KnowledgeArticleView { Slug = slug, ReaderLanguage = reader };
+    var a = KnowledgeArticle.FirstOrDefault(x => x.Slug == slug);
+    if (a == null || a.FirstPublishedAt == null || a.ArchivedAt != null) { return view; }
+    var aid = a.Id;
+    var published = KnowledgeRevision.PublishedOf([aid]);
+    var chosen = VersionFor(published, reader, a.Language);
+    if (chosen == null) { return view; }
+    var chosenId = chosen.Id;
+    // Only the version shown is read whole — its words.
+    var v = KnowledgeRevision.Single(r => r.Id == chosenId);
+    var section = a.Section;
+    var category = section.Category;
+    view.Found = true;
+    view.Href = KnowledgePlaces.HelpCentrePath("a/" + a.Slug);
+    view.ShowUpdated = KnowledgeRules.Now().ShowUpdated;
+    view.Article = a.Id;
+    view.Version = v.Id;
+    view.Title = v.Title;
+    view.Summary = v.Summary;
+    view.Body = v.BodyMarkdown();
+    view.Language = v.Language;
+    view.InAnotherLanguage = OtherLanguage(v.Language, reader);
+    view.UpdatedAt = v.PublishedAt;
+    view.Number = v.Number;
+    view.Category = category.Name;
+    view.CategorySlug = category.Slug;
+    view.CategoryHref = KnowledgePlaces.HelpCentrePath("c/" + category.Slug);
+    view.RightToLeft = RightToLeft(v.Language);
+    view.Section = section.Name;
+    view.SectionSlug = section.Slug;
+    view.TeamOnly = a.Audience == KnowledgeAudience.Team || category.Audience == KnowledgeAudience.Team;
+    view.Languages = published.Select(r => r.Language).OrderBy(l => l).ToList();
+    var sectionId = section.Id;
+    var nearby = KnowledgeArticle.Where(x => x.Section.Id == sectionId && x.Id != aid && x.FirstPublishedAt != null && x.ArchivedAt == null)
+      .OrderBy(x => x.Position).ThenBy(x => x.Slug).Take(8)
+      .Select(x => new KnowledgeShelved { Id = x.Id, Slug = x.Slug, Language = x.Language, Section = x.Section.Id,
+                                          TeamOnly = x.Audience == KnowledgeAudience.Team || x.Section.Category.Audience == KnowledgeAudience.Team })
+      .ToList();
+    view.Nearby = LinksFor(nearby, view.TeamOnly);
+    return view;
+  }
+
+  /// The articles most recently published or updated, newest first — what the front page lists under the categories.
+  [AllowAnonymous]
+  [SuppressWarning("cost-unbounded-read")]   // the articles of the newest versions, already taken to four times what is shown
+  public static List<KnowledgeLink> Recent(int take = 6, bool includeTeam = false) {
+    var latest = KnowledgeRevision.Where(r => r.Stage == KnowledgeStage.Published && r.Article.ArchivedAt == null)
+      .OrderByDescending(r => r.PublishedAt).Take(take * 4).Select(r => r.Article.Id).ToList();
+    List<Guid> ids = [];
+    foreach (var id in latest) { if (!ids.Contains(id)) { ids.Add(id); } }
+    var found = KnowledgeArticle.Where(a => ids.Contains(a.Id))
+      .Select(a => new KnowledgeShelved { Id = a.Id, Slug = a.Slug, Language = a.Language, Section = a.Section.Id,
+                                          TeamOnly = a.Audience == KnowledgeAudience.Team || a.Section.Category.Audience == KnowledgeAudience.Team })
+      .ToList();
+    List<KnowledgeShelved> ordered = [];
+    foreach (var id in ids) {
+      var a = found.FirstOrDefault(x => x.Id == id);
+      if (a != null) { ordered.Add(a); }
+    }
+    return LinksFor(ordered, includeTeam).Take(take).ToList();
+  }
+
+  /// Search the articles the reader may read — every word, and when no article has them all, any of them. Each article
+  /// once, in the reader's language when it has a version in it. `includeTeam`: the team's own articles too, for a reader
+  /// who may read them — the help centre's search and a customer's chat pass false, and then a team article is never a
+  /// hit, whoever is searching.
+  [AllowAnonymous]
+  public static KnowledgeResults Search(string query, bool includeTeam = false, int take = 20) {
+    var words = SearchWords(query);
+    var results = new KnowledgeResults { Query = query.Trim() };
+    if (words.Count == 0) { return results; }
+    var all = string.Join(" ", words);
+    results.Hits = Hits(all, words, includeTeam, take);
+    if (results.Hits.Count == 0 && words.Count > 1) {
+      results.Hits = Hits(string.Join(" or ", words), words, includeTeam, take);
+      results.Loosened = results.Hits.Count > 0;
+    }
+    return results;
+  }
+
+  /// Articles that might answer what a person is writing — any of its words, the best first. As many as the settings
+  /// say (none when they say none); `take` overrides that.
+  [AllowAnonymous]
+  public static List<KnowledgeHit> Suggest(string text, int take = 0) {
+    var count = take > 0 ? take : KnowledgeRules.Now().Suggestions;
+    if (count <= 0) { return []; }
+    var words = SearchWords(text);
+    if (words.Count == 0) { return []; }
+    return Hits(string.Join(" or ", words), words, false, count);
+  }
+
+  /// The words of `text` worth searching for — letters and digits, two or more, each once, at most twelve.
+  [AllowAnonymous]
+  [Server]
+  public static List<string> SearchWords(string text) {
+    List<string> words = [];
+    var word = "";
+    foreach (var c in (text ?? "").ToLower() + " ") {
+      if (char.IsLetterOrDigit(c)) { word = word + c; continue; }
+      if (word.Length >= 2 && !words.Contains(word) && word != "or" && word != "and" && word != "not") { words.Add(word); }
+      word = "";
+      if (words.Count >= 12) { break; }
+    }
+    return words;
+  }
+
+  /// Run `q` over the published versions — the best few — and keep each article once, in the reader's language. A version
+  /// matches on its words as written, or on their base forms (`SearchStems`) against the query's in the reader's language
+  /// — so a Swedish reader's "betalningen" finds "betalningar", and an Arabic reader's "بالبطاقة" finds "البطاقات".
+  internal static List<KnowledgeHit> Hits(string q, List<string> words, bool includeTeam, int take) {
+    var reader = Session.Language;
+    var stemmer = new Stemmer();
+    var qs = q.Contains(" or ")
+      ? string.Join(" or ", words.Select(w => stemmer.Stem(w, reader)).Distinct())
+      : string.Join(" ", words.Select(w => stemmer.Stem(w, reader)).Distinct());
+    var found = KnowledgeRevision.Where(r => r.Stage == KnowledgeStage.Published && r.Article.ArchivedAt == null
+                                          && (r.SearchText.Matches(q) || r.SearchStems.Matches(qs)))
+      .OrderByDescending(r => r.SearchText.TextScore(q) + r.SearchStems.TextScore(qs)).Take(take * 3)
+      .Select(r => new KnowledgeMatched { Id = r.Id, Article = r.Article.Id, Title = r.Title, Summary = r.Summary, SearchText = r.SearchText })
+      .ToList();
+    // A snippet is cut around a word as written, or one of its forms (a stem is the start of every form).
+    List<string> marks = words.ToList();
+    foreach (var w in words) {
+      var stem = stemmer.Stem(w, reader);
+      if (stem.Length >= 3 && !marks.Contains(stem)) { marks.Add(stem); }
+    }
+    // A title that has every word first; otherwise the database's ranking.
+    return HitsOf(found, marks, includeTeam, take)
+      .OrderByDescending(h => words.All(w => h.Title.ToLower().Contains(w)) ? 1 : 0).ToList();
+  }
+
+  /// The articles of `found` (versions, best first) a reader may be shown — each article once, in the reader's language
+  /// when it has a version in it, at most `take`; a team-only article only when `includeTeam`, WHOEVER is asking.
+  /// SECURITY-INVARIANT(a-team-article-never-reaches-a-customer-search): a help centre's search, a customer's chat and a
+  /// customer-facing suggestion pass `includeTeam: false`, and then a team article is no hit even for a reader who could
+  /// open it — a signed-in agent searching the public help centre gets what a customer gets. Guarded by
+  /// tests/search.test.osy `a_team_article_is_never_in_a_customer_search_even_by_meaning` (and the word half,
+  /// tests/audience.test.osy).
+  [SuppressWarning("cost-unbounded-read")]   // the articles of the hits in hand — a search's best few
+  internal static List<KnowledgeHit> HitsOf(List<KnowledgeMatched> found, List<string> words, bool includeTeam, int take) {
+    var reader = Session.Language;
+    List<Guid> ids = [];
+    foreach (var m in found) { if (!ids.Contains(m.Article)) { ids.Add(m.Article); } }
+    var articles = KnowledgeArticle.Where(a => ids.Contains(a.Id))
+      .Select(a => new KnowledgeShelved { Id = a.Id, Slug = a.Slug, Language = a.Language, Section = a.Section.Id,
+                                          SectionName = a.Section.Name, CategoryName = a.Section.Category.Name,
+                                          TeamOnly = a.Audience == KnowledgeAudience.Team || a.Section.Category.Audience == KnowledgeAudience.Team })
+      .ToList();
+    var published = KnowledgeRevision.PublishedOf(ids);
+    List<KnowledgeHit> hits = [];
+    foreach (var id in ids) {
+      var a = articles.FirstOrDefault(x => x.Id == id);
+      if (a == null || (a.TeamOnly && !includeTeam)) { continue; }
+      var v = VersionFor(published.Where(r => r.Article == id).ToList(), reader, a.Language);
+      if (v == null) { continue; }
+      // The snippet from the version shown, when the search matched it; else its line.
+      var vid = v.Id;
+      var matched = found.FirstOrDefault(m => m.Id == vid);
+      hits.Add(new KnowledgeHit { Slug = a.Slug, Href = KnowledgePlaces.HelpCentrePath("a/" + a.Slug), Title = v.Title, Summary = v.Summary,
+                                  Snippet = matched == null ? v.Summary : KnowledgeArticle.Snippet(BodyText(matched), words),
+                                  Category = a.CategoryName, Section = a.SectionName, Language = v.Language,
+                                  InAnotherLanguage = OtherLanguage(v.Language, reader), TeamOnly = a.TeamOnly });
+      if (hits.Count >= take) { break; }
+    }
+    return hits;
+  }
+
+  /// Articles about `query` by MEANING — the app's embedder reads what each published version is about, so a question
+  /// worded nothing like an article still finds it, whatever language either is in. Each article once, in the reader's
+  /// language when it has a version in it, the closest first. `includeTeam` as for `Search`. With no embedder
+  /// set up the results say so (`Unavailable`) and hold nothing — word search still works.
+  [SuppressWarning("cost-unbounded-read")]   // the versions the index ranked, already limited to four times what is shown
+  public static KnowledgeResults SearchByMeaning(string query, bool includeTeam = false, int take = 5) {
+    var results = new KnowledgeResults { Query = query.Trim() };
+    if (results.Query == "") { return results; }
+    // With no embedder a memory search answers by words — this is the search by MEANING, so it says it is off instead.
+    if (!Memory.ByMeaning()) {
+      results.Unavailable = "Search by meaning is not set up — the app has no embedding key.";
+      return results;
+    }
+    List<SearchHit> hits = [];
+    try {
+      hits = Memory.Search(results.Query, of: [KnowledgeRevision], limit: take * 4);
+    } catch (Exception e) {
+      results.Unavailable = "Search by meaning is not set up — " + e.Message;
+      return results;
+    }
+    List<Guid> versions = [];
+    foreach (var h in hits) { if (!versions.Contains(h.SourceEntityId)) { versions.Add(h.SourceEntityId); } }
+    if (versions.Count == 0) { return results; }
+    var matched = KnowledgeRevision.Where(r => versions.Contains(r.Id) && r.Stage == KnowledgeStage.Published
+                                            && r.Article.ArchivedAt == null)
+      .Select(r => new KnowledgeMatched { Id = r.Id, Article = r.Article.Id, Title = r.Title, Summary = r.Summary, SearchText = r.SearchText })
+      .ToList();
+    // In the order the index ranked them.
+    List<KnowledgeMatched> ranked = [];
+    foreach (var id in versions) {
+      var m = matched.FirstOrDefault(x => x.Id == id);
+      if (m != null) { ranked.Add(m); }
+    }
+    results.Hits = HitsOf(ranked, SearchWords(results.Query), includeTeam, take);
+    return results;
+  }
+
+  /// A matched version's words as plain text, without its title and line — what a snippet is cut from, so a hit does
+  /// not repeat its own title.
+  internal static string BodyText(KnowledgeMatched v) {
+    var head = KnowledgeRevision.SearchableText(v.Title, v.Summary, "");
+    return v.SearchText.StartsWith(head) ? v.SearchText.Substring(head.Length) : v.SearchText;
+  }
+
+  /// About 160 characters of `text` around the first of `words` it has.
+  internal static string Snippet(string text, List<string> words) {
+    var flat = text.Replace("\n", " ").Replace("  ", " ").Trim();
+    var lower = flat.ToLower();
+    var at = -1;
+    foreach (var w in words) {
+      var i = lower.IndexOf(w);
+      if (i >= 0 && (at < 0 || i < at)) { at = i; }
+    }
+    if (at < 0) { at = 0; }
+    var start = at > 60 ? at - 60 : 0;
+    var length = flat.Length - start > 160 ? 160 : flat.Length - start;
+    var piece = flat.Substring(start, length).Trim();
+    return (start > 0 ? "…" : "") + piece + (start + length < flat.Length ? "…" : "");
+  }
+
+  /// The draft of `article` in `language` — the one being written (or in review), else a new one started from what its
+  /// readers read now: that language's published version, or — a language the article is not in yet — the original's, to
+  /// translate. Answers it; a version in review is answered as it is (take it back to change it).
+  public KnowledgeRevision Draft(string language = "") {
+    var lang = language.Trim() == "" ? this.Language : LanguageOrSource(language);
+    var articleId = this.Id;
+    var open = KnowledgeRevision.FirstOrDefault(r => r.Article.Id == articleId && r.Language == lang
+      && (r.Stage == KnowledgeStage.Draft || r.Stage == KnowledgeStage.InReview));
+    if (open != null) { return open; }
+    var from = KnowledgeRevision.FirstOrDefault(r => r.Article.Id == articleId && r.Language == lang && r.Stage == KnowledgeStage.Published)
+            ?? KnowledgeRevision.FirstOrDefault(r => r.Article.Id == articleId && r.Language == this.Language && r.Stage == KnowledgeStage.Published)
+            ?? KnowledgeRevision.Where(r => r.Article.Id == articleId).OrderByDescending(r => r.Number).FirstOrDefault();
+    var draft = new KnowledgeRevision { Article = this, Language = lang, Number = KnowledgeRevision.NextNumber(articleId, lang),
+                                        Title = from == null ? this.Slug : from.Title, Summary = from == null ? "" : from.Summary,
+                                        Body = from == null ? "" : from.BodyMarkdown(), From = from, Author = Session.CurrentUser };
+    UnitOfWork.Commit();
+    return draft;
+  }
+
+  /// `language`, when the app speaks it; the app's own language when it is empty. Refused, naming the ones it speaks,
+  /// otherwise.
+  internal static string LanguageOrSource(string language) {
+    var wanted = language.Trim();
+    if (wanted == "") { return App.Languages[0]; }
+    foreach (var l in App.Languages) { if (l == wanted) { return l; } }
+    throw new ValidationException($"This app is not written in '{wanted}' — it speaks {string.Join(", ", App.Languages)}.");
+  }
+
+  /// An address made from `text` — lowercase letters, digits and dashes — unused by any other article than `except`.
+  internal static string UniqueSlug(string text, Guid except) {
+    var cleaned = "";
+    var dash = false;
+    foreach (var c in text.Trim().ToLower()) {
+      if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) { cleaned = cleaned + c; dash = false; }
+      else if (!dash && cleaned != "") { cleaned = cleaned + "-"; dash = true; }
+    }
+    cleaned = cleaned.Trim('-');
+    if (cleaned.Length > 100) { cleaned = cleaned.Substring(0, 100).Trim('-'); }
+    if (cleaned == "") { cleaned = "article"; }
+    var candidate = cleaned;
+    var n = 2;
+    while (KnowledgeArticle.Any(a => a.Slug == candidate && a.Id != except)) {
+      candidate = cleaned + "-" + n.ToString();
+      n = n + 1;
+    }
+    return candidate;
+  }
+
+  /// Archive an article: no reader reads it, and it is in no search. Its versions are kept; bring it back any time.
+  [Action("Archive", Name = "Osysharp.KnowledgeBase.ArchiveKnowledge")]
+  public static KnowledgeStep Archive(KnowledgeArticle article, string note = "") {
+    return article.TakeStep(null, KnowledgeStepKind.Archive, note);
+  }
+
+  /// Bring an archived article back — its published versions are read again.
+  [Action("Bring back", Name = "Osysharp.KnowledgeBase.RestoreKnowledge")]
+  public static KnowledgeStep Restore(KnowledgeArticle article) {
+    return article.TakeStep(null, KnowledgeStepKind.Restore, "");
+  }
+
+  /// A step, as the person signed in — refused here with the reason a person reads when it cannot be taken now, and
+  /// checked again when it is applied.
+  internal KnowledgeStep TakeStep(KnowledgeRevision? version, KnowledgeStepKind kind, string note) {
+    var me = Session.CurrentUser;
+    if (me == null) { throw new NotAuthorized("Sign in first."); }
+    var words = note.Trim();
+    if (words.Length > 2000) { throw new ValidationException("Keep the note under 2,000 characters."); }
+    if (version != null) {
+      var versionId = version.Id;
+      if (KnowledgeStep.Any(s => s.Revision != null && s.Revision.Id == versionId && s.State == KnowledgeStepState.Waiting)) {
+        throw new ValidationException("A step on this version is still being made — a moment.");
+      }
+      if (kind == KnowledgeStepKind.Submit && version.Stage != KnowledgeStage.Draft) {
+        throw new ValidationException("Only a draft can be sent for review.");
+      }
+      if (kind == KnowledgeStepKind.TakeBack && version.Stage != KnowledgeStage.InReview) {
+        throw new ValidationException("It is not in review.");
+      }
+      if (kind == KnowledgeStepKind.SendBack && version.Stage != KnowledgeStage.InReview) {
+        throw new ValidationException("Only a version in review can be sent back.");
+      }
+      if (kind == KnowledgeStepKind.Publish) {
+        var rules = KnowledgeRules.Now();
+        if (rules.RequireReview && version.Stage == KnowledgeStage.Draft) {
+          throw new ValidationException("Send it for review first — a reviewer publishes it.");
+        }
+        if (rules.RequireReview && version.Author != null && version.Author.Id == me.Id) {
+          throw new ValidationException("Somebody else reviews what you wrote.");
+        }
+      }
+    }
+    var step = new KnowledgeStep { Article = this, Revision = version, Kind = kind, Note = words == "" ? null : words,
+                                   By = me, At = DateTime.UtcNow };
+    UnitOfWork.Commit();
+    return step;
+  }
+}

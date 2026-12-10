@@ -1,0 +1,42 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// An article.
+[Route("/help-centre/a/{slug}")]
+[Layout(HelpCentreLayout)]
+[AllowAnonymous]
+[Title("Help centre")]
+[SuppressWarning("cost-unbounded-read")]   // one article's public versions — one per language
+public component HelpCentreArticlePage(string slug) {
+  // The public versions of the article, one per language — a team article has none here.
+  var versions = KnowledgeRevision.Where(r => r.Article.Slug == slug && r.Stage == KnowledgeStage.Published
+      && r.Article.ArchivedAt == null && r.Article.Audience == KnowledgeAudience.Everyone
+      && r.Article.Section.Category.Audience == KnowledgeAudience.Everyone)
+    .Select(r => new KnowledgeHeadLine { Language = r.Language, Title = r.Title, Summary = r.Summary, At = r.PublishedAt,
+                                         Category = r.Article.Section.Category.Name, CategorySlug = r.Article.Section.Category.Slug })
+    .ToList();
+  head {
+    Title = versions.Count == 0 ? "Not found" : KnowledgeHeadLine.ForReader(versions, Session.Language).Title;
+    Description = versions.Count == 0 || KnowledgeHeadLine.ForReader(versions, Session.Language).Summary == "" ? null
+      : KnowledgeHeadLine.ForReader(versions, Session.Language).Summary;
+    Canonical = "/help-centre/a/" + slug;
+    NoIndex = versions.Count == 0;
+    StructuredData = versions.Count == 0 ? null : [
+      new SeoArticle { Type = "TechArticle", Headline = KnowledgeHeadLine.ForReader(versions, Session.Language).Title,
+                       Description = KnowledgeHeadLine.ForReader(versions, Session.Language).Summary == "" ? null
+                         : KnowledgeHeadLine.ForReader(versions, Session.Language).Summary,
+                       Language = KnowledgeHeadLine.ForReader(versions, Session.Language).Language,
+                       Modified = KnowledgeHeadLine.ForReader(versions, Session.Language).At,
+                       // Relative, so it is the address the page was asked at — an app on a domain of its own included
+                       // (`App.BaseUrl` is the platform's address for the app, not the custom domain's).
+                       Url = "/help-centre/a/" + slug },
+      new SeoBreadcrumbList { Steps = [
+        new SeoBreadcrumb { Name = KnowledgeHeadLine.ForReader(versions, Session.Language).Category,
+                            Url = "/help-centre/c/" + KnowledgeHeadLine.ForReader(versions, Session.Language).CategorySlug },
+        new SeoBreadcrumb { Name = KnowledgeHeadLine.ForReader(versions, Session.Language).Title } ] },
+    ];
+  }
+  render { HelpCentreArticle(slug); }
+}

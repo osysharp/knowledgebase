@@ -1,0 +1,37 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// Search results, as the kit draws them.
+public component KnowledgeResultsPage(string query) : HelpCentreSearch {
+  KnowledgePage? page = null;
+  // What was asked — known from the address, so the box holds it before the results arrive.
+  live var asked = query.Replace("-", " ").Trim();
+  on mount { page = KnowledgePage.ForSearch(asked); }
+  render {
+    Stack(gap: 8, w: "100%", pb: 10) {
+      KnowledgeHero(page == null ? "" : page!.Places.Name,
+                    asked == "" ? "Search the help centre" : $"Results for “{asked}”", asked);
+      Stack(gap: 6, w: "100%", maxW: "880px", mx: "auto", px: 5) {
+        if (page == null) { KnowledgeLoading(); }
+        if (page != null && page!.Results.Query != "" && page!.Results.Hits.Count == 0) {
+          Stack(gap: 4) {
+            EmptyState($"Nothing matched “{page!.Results.Query}”",
+                       body: "Try fewer words, or other words for the same thing — or ask us, and a person answers.");
+            KnowledgeAskSomebody(page!.Places);
+          }
+        }
+        if (page != null && page!.Results.Hits.Count > 0) {
+          Stack(gap: 3, label: "Results") {
+            Text(page!.Results.Loosened ? "No article has every word — these have some of them."
+                                        : (page!.Results.Hits.Count == 1 ? "1 article" : $"{page!.Results.Hits.Count} articles"),
+                 fontSize: FontSize.Label, color: Colors.TextMuted);
+            KnowledgeHitList(page!.Results.Hits);
+          }
+          KnowledgeAskSomebody(page!.Places);
+        }
+      }
+    }
+  }
+}

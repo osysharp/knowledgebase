@@ -1,0 +1,11 @@
+namespace Osysharp.KnowledgeBase;
+
+/// A section, as the categories page lists it.
+public class KnowledgeSectionLine {
+  public Guid Id = Guid.Empty;
+  public Guid Category = Guid.Empty;
+  public string Name = "";
+  public string Slug = "";
+  public string Description = "";
+  public int Articles;
+}

@@ -1,0 +1,42 @@
+namespace Osysharp.KnowledgeBase;
+
+/// Where things are, for a page that links to them — read once (`var places = KnowledgePlaces.Now();`).
+public class KnowledgePlaces {
+  public string Name = "";
+  public string Home = "";
+  public string Search = "";
+  /// Where to ask a person — "" when the app names nowhere.
+  public string Contact = "";
+  public string ContactLabel = "";
+  public string Desk = "";
+
+  /// The help centre's name.
+  [AllowAnonymous]
+  internal static string HelpCentreName() {
+    var name = App.Setting<KnowledgeSetup>().Name;
+    return name == "" ? "Help centre" : name;
+  }
+
+  /// The address of the help centre, or of a place in it ("" for its front page, "a/reset-your-password").
+  [AllowAnonymous]
+  [Server]
+  public static string HelpCentrePath(string place = "") {
+    var root = App.Setting<KnowledgeSetup>().Path.TrimEnd('/');
+    return place == "" ? (root == "" ? "/" : root) : root + "/" + place;
+  }
+
+  /// The address of the team's desk, or of a place in it.
+  [Server]
+  public static string DeskPath(string place = "") {
+    var root = App.Setting<KnowledgeSetup>().DeskPath.TrimEnd('/');
+    return place == "" ? (root == "" ? "/" : root) : root + "/" + place;
+  }
+
+  /// Where the help centre's places are.
+  [AllowAnonymous]
+  internal static KnowledgePlaces Now() {
+    var setup = App.Setting<KnowledgeSetup>();
+    return new KnowledgePlaces { Name = HelpCentreName(), Home = HelpCentrePath(), Search = HelpCentrePath("search"),
+                                 Contact = setup.ContactPath, ContactLabel = setup.ContactLabel, Desk = DeskPath() };
+  }
+}

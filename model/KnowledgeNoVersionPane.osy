@@ -1,0 +1,24 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.MarkdownEditor;
+
+/// A language the article is not written in yet — start it from the original, to translate.
+[Composable]
+internal component KnowledgeNoVersionPane(KnowledgeArticleHead a, string language) {
+  string problem = "";
+  action Start() {
+    problem = "";
+    try { KnowledgeArticle.OpenDraft(a.Id, language); } catch (Exception ex) { problem = ex.Message; }
+  }
+  render {
+    Card() {
+      Stack(gap: 3, align: Align.Start) {
+        EmptyState("Not written in " + language.ToUpper() + " yet",
+                   body: "Readers of this language read the original until there is a version in theirs. A new version starts as a copy of the original's words, to translate.");
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        Button("Start the " + language.ToUpper() + " version", onPress: Start, tone: Tone.Primary);
+      }
+    }
+  }
+}

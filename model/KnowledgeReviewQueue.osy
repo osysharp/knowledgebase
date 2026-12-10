@@ -1,0 +1,52 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.MarkdownEditor;
+
+/// Every version waiting for a reviewer, the longest-waiting first.
+[Composable]
+internal component KnowledgeReviewQueue() {
+  // The two hundred that have waited longest; the next come up as these are reviewed.
+  live var waiting = KnowledgeRevision.Where(r => r.Stage == KnowledgeStage.InReview).OrderBy(r => r.SubmittedAt)
+    .Take(200).Select(r => new KnowledgeVersionHead {
+      Id = r.Id, Article = r.Article.Id, Language = r.Language, Number = r.Number, Stage = r.Stage, Title = r.Title,
+      Summary = r.Summary, ChangeNote = r.ChangeNote, Author = r.Author == null ? Guid.Empty : r.Author.Id,
+      AuthorName = r.Author == null ? "" : r.Author.DisplayName, Created = r.CreatedAt, SubmittedAt = r.SubmittedAt }).ToList();
+  live var me = Session.CurrentUser;
+  live var meId = me == null ? Guid.Empty : me.Id;
+  string desk = "";
+  on mount { desk = KnowledgePlaces.DeskPath(); }
+  render {
+    Stack(gap: 5, w: "100%", maxW: "1080px", mx: "auto") {
+      Stack(gap: 2) {
+        TextLink("‹ Knowledge base", desk);
+        PageHead("Waiting for review", subtitle: "A reviewer who did not write a version publishes it, or sends it back saying what to change.");
+      }
+      if (waiting.Count == 0) {
+        EmptyState("Nothing is waiting", body: "Versions sent for review appear here, the longest-waiting first.");
+      } else {
+        Stack(gap: 0, role: UiRole.List, label: "Versions waiting", rounded: Radius.Lg, border: Colors.Border, borderW: 1,
+              bg: Colors.Surface, overflow: Overflow.Hidden) {
+          foreach (var v in waiting) {
+            Box(role: UiRole.ListItem, borderBW: 1, border: Colors.Border) {
+              Link(href: desk + "/a/" + v.Article.ToString() + "/" + v.Language, label: v.Title, color: Colors.OnSurface,
+                   textDecoration: TextDecoration.None) {
+                Row(gap: 4, px: 4, py: 3, align: Align.Center, justify: Justify.Between, wrap: Wrapping.Wrap) {
+                  Stack(gap: 1, minW: "0", grow: 1) {
+                    Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+                      Text(v.Title, fontWeight: FontWeight.Semibold);
+                      Badge(v.Language.ToUpper() + $" · version {v.Number}", tone: Tone.Ghost);
+                    }
+                    Text((v.Author == meId ? "Yours" : "By " + v.AuthorName) + (v.SubmittedAt != null ? $" · sent {v.SubmittedAt.Value:d MMM HH:mm}" : "")
+                         + (v.ChangeNote != "" ? " · " + v.ChangeNote : ""), fontSize: FontSize.Caption, color: Colors.TextMuted);
+                  }
+                  if (v.Author == meId) { Badge("Another reviewer publishes it", tone: Tone.Ghost); }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

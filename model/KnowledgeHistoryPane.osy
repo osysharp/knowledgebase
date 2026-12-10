@@ -1,0 +1,57 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.MarkdownEditor;
+
+/// The versions in this language, and what happened — newest first.
+[Composable]
+internal component KnowledgeHistoryPane(List<KnowledgeVersionHead> versions, List<KnowledgeStepHead> steps) {
+  string problem = "";
+  action Restore(Guid version) {
+    problem = "";
+    try { KnowledgeRevision.RestoreAsDraft(version); } catch (Exception ex) { problem = ex.Message; }
+  }
+  render {
+    Card(title: "History") {
+      Stack(gap: 3) {
+        if (versions.Count == 0) { Text("Nothing written in this language yet.", color: Colors.TextMuted, fontSize: FontSize.Label); }
+        Stack(gap: 2, role: UiRole.List, label: "Versions") {
+          foreach (var v in versions) {
+            Stack(gap: 0, role: UiRole.ListItem) {
+              Row(gap: 2, align: Align.Center, justify: Justify.Between) {
+                Text($"Version {v.Number}", fontWeight: FontWeight.Medium, fontSize: FontSize.Label);
+                Badge(v.Stage.Label, tone: v.Stage == KnowledgeStage.Published ? Tone.Success
+                                         : (v.Stage == KnowledgeStage.InReview ? Tone.Warning
+                                         : (v.Stage == KnowledgeStage.Draft ? Tone.Primary : Tone.Ghost)));
+              }
+              Text((v.ChangeNote != "" ? v.ChangeNote + " · " : "") + (v.AuthorName != "" ? v.AuthorName : "")
+                   + (v.PublishedAt != null ? $" · {v.PublishedAt.Value:d MMM yyyy}" : ""), fontSize: FontSize.Caption, color: Colors.TextMuted);
+              if (v.Stage == KnowledgeStage.Superseded) {
+                Box(pt: 1) { Button("Start a draft from it", onPress: () => Restore(v.Id), tone: Tone.Ghost, size: Size.Sm); }
+              }
+            }
+          }
+        }
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+        if (steps.Count > 0) {
+          Divider();
+          Stack(gap: 2, role: UiRole.List, label: "What happened") {
+            foreach (var s in steps.Take(12).ToList()) {
+              Stack(gap: 0, role: UiRole.ListItem) {
+                Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+                  Text(s.Version > 0 ? $"{s.Kind.Label} · version {s.Version}" : s.Kind.Label, fontSize: FontSize.Label,
+                       fontWeight: FontWeight.Medium);
+                  if (s.State == KnowledgeStepState.Refused) { Badge("Not done", tone: Tone.Danger); }
+                  if (s.State == KnowledgeStepState.Waiting) { Spinner(size: Size.Sm); }
+                }
+                Text((s.By != "" ? s.By + " · " : "") + $"{s.At:d MMM HH:mm}", fontSize: FontSize.Caption, color: Colors.TextMuted);
+                if (s.Note != "") { Text("“" + s.Note + "”", fontSize: FontSize.Caption, color: Colors.TextSecondary); }
+                if (s.Problem != "") { Text(s.Problem, fontSize: FontSize.Caption, color: Colors.Danger); }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

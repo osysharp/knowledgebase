@@ -9,24 +9,24 @@ using KnowledgeKitTests;
 void a_draft_is_written_sent_for_review_and_published_by_a_reviewer() {
   var slug = "";
   runas (Wren) {
-    var draft = NewKnowledgeArticle(KnowledgeSection.Single(s => s.Slug == "installing"), "Install Lumen on a Mac");
+    var draft = KnowledgeSection.Single(s => s.Slug == "installing").NewArticle("Install Lumen on a Mac");
     draft.Summary = "From the download to the first photo.";
     draft.Body = "# Install Lumen\n\nOpen the disk image and drag Lumen to Applications.";
     UnitOfWork.Commit();
     slug = draft.Article.Slug;
     Assert.Equal("install-lumen-on-a-mac", slug);
-    SendKnowledgeForReview(draft, "First go — the screenshots come later.");
+    draft.SendForReview("First go — the screenshots come later.");
   }
   Background.Settle();
   Assert.Equal(["en 1 InReview"], StagesOf(slug));
   Assert.Equal(["review: install-lumen-on-a-mac"], Told());
   // Not published, so a photographer reads nothing of it.
-  runas (Pia) { Assert.False(KnowledgeArticleView(slug).Found); }
-  runas (Eda) { PublishKnowledge(VersionOf(slug, "en", KnowledgeStage.InReview)); }
+  runas (Pia) { Assert.False(KnowledgeArticle.View(slug).Found); }
+  runas (Eda) { KnowledgeRevision.Publish(VersionOf(slug, "en", KnowledgeStage.InReview)); }
   Background.Settle();
   Assert.Equal(["en 1 Published"], StagesOf(slug));
   runas (Pia) {
-    var view = KnowledgeArticleView(slug);
+    var view = KnowledgeArticle.View(slug);
     Assert.True(view.Found);
     Assert.Equal("Install Lumen on a Mac", view.Title);
     Assert.Contains("drag Lumen to Applications", view.Body);
@@ -38,28 +38,28 @@ void a_draft_is_written_sent_for_review_and_published_by_a_reviewer() {
 void a_reviewer_sends_a_version_back_saying_what_to_change() {
   var slug = "";
   runas (Wren) {
-    var draft = NewKnowledgeArticle(KnowledgeSection.Single(s => s.Slug == "colour"), "White balance");
+    var draft = KnowledgeSection.Single(s => s.Slug == "colour").NewArticle("White balance");
     draft.Body = "Use the dropper.";
     UnitOfWork.Commit();
     slug = draft.Article.Slug;
-    SendKnowledgeForReview(draft);
+    draft.SendForReview();
   }
   Background.Settle();
   runas (Eda) {
-    var ex = Assert.Throws<ValidationException>(() => SendKnowledgeBack(VersionOf(slug, "en", KnowledgeStage.InReview), " "));
+    var ex = Assert.Throws<ValidationException>(() => VersionOf(slug, "en", KnowledgeStage.InReview).SendBack(" "));
     Assert.Equal("Say what to change — the writer reads it.", ex.Message);
-    SendKnowledgeBack(VersionOf(slug, "en", KnowledgeStage.InReview), "Say where the dropper is.");
+    VersionOf(slug, "en", KnowledgeStage.InReview).SendBack("Say where the dropper is.");
   }
   Background.Settle();
   Assert.Equal(["en 1 Draft"], StagesOf(slug));
   Assert.Equal("sent back: white-balance — Say where the dropper is.", Told().Last());
   // Back with Wren: she goes on writing the same version, and sends it again.
   runas (Wren) {
-    var draft = KnowledgeDraft(KnowledgeArticle.Single(a => a.Slug == slug));
+    var draft = KnowledgeArticle.Single(a => a.Slug == slug).Draft();
     Assert.Equal(1, draft.Number);
     draft.Body = "The dropper is above the temperature slider.";
     UnitOfWork.Commit();
-    SendKnowledgeForReview(draft);
+    draft.SendForReview();
   }
   Background.Settle();
   Assert.Equal(["en 1 InReview"], StagesOf(slug));
@@ -70,7 +70,7 @@ void a_reviewer_sends_a_version_back_saying_what_to_change() {
 void a_draft_is_never_published_by_an_edit() {
   var slug = "";
   runas (Wren) {
-    var draft = NewKnowledgeArticle(KnowledgeSection.Single(s => s.Slug == "presets"), "Make a preset");
+    var draft = KnowledgeSection.Single(s => s.Slug == "presets").NewArticle("Make a preset");
     draft.Body = "Save the look as a preset.";
     UnitOfWork.Commit();
     slug = draft.Article.Slug;
@@ -95,7 +95,7 @@ void a_draft_is_never_published_by_an_edit() {
   }
   Background.Settle();
   Assert.Equal(["en 1 Draft"], StagesOf(slug));
-  runas (Pia) { Assert.False(KnowledgeArticleView(slug).Found); }
+  runas (Pia) { Assert.False(KnowledgeArticle.View(slug).Found); }
 }
 
 // SECURITY-INVARIANT(knowledge-published-only-by-a-reviewer-step) — the four-eyes half.
@@ -104,16 +104,16 @@ void while_review_is_on_nobody_publishes_their_own_words() {
   var slug = "";
   runas (Eda) {
     // Eda writes one herself…
-    var draft = NewKnowledgeArticle(KnowledgeSection.Single(s => s.Slug == "presets"), "Share a preset");
+    var draft = KnowledgeSection.Single(s => s.Slug == "presets").NewArticle("Share a preset");
     draft.Body = "Export it as a .lumenpreset file.";
     UnitOfWork.Commit();
     slug = draft.Article.Slug;
-    SendKnowledgeForReview(draft);
+    draft.SendForReview();
   }
   Background.Settle();
   runas (Eda) {
     var mine = VersionOf(slug, "en", KnowledgeStage.InReview);
-    var ex = Assert.Throws<ValidationException>(() => PublishKnowledge(mine));
+    var ex = Assert.Throws<ValidationException>(() => KnowledgeRevision.Publish(mine));
     Assert.Equal("Somebody else reviews what you wrote.", ex.Message);
     // …and a step made by hand, past the function, is refused when it is applied.
     var me = Person.Single(p => p.Email == "eda@lumen.test");
@@ -124,7 +124,7 @@ void while_review_is_on_nobody_publishes_their_own_words() {
   Assert.Equal(["en 1 InReview"], StagesOf(slug));
   Assert.Equal("Somebody else reviews what you wrote.", RefusedBecause(slug));
   // Owen, who did not write it, publishes it.
-  runas (Owen) { PublishKnowledge(VersionOf(slug, "en", KnowledgeStage.InReview)); }
+  runas (Owen) { KnowledgeRevision.Publish(VersionOf(slug, "en", KnowledgeStage.InReview)); }
   Background.Settle();
   Assert.Equal(["en 1 Published"], StagesOf(slug));
 }
@@ -134,20 +134,20 @@ void with_review_off_a_reviewer_publishes_a_draft_of_their_own() {
   runas (Owen) { new KnowledgeSettings { RequireReview = false }; UnitOfWork.Commit(); }
   var slug = "";
   runas (Eda) {
-    var draft = NewKnowledgeArticle(KnowledgeSection.Single(s => s.Slug == "presets"), "Delete a preset");
+    var draft = KnowledgeSection.Single(s => s.Slug == "presets").NewArticle("Delete a preset");
     draft.Body = "Right-click it and choose Delete.";
     UnitOfWork.Commit();
     slug = draft.Article.Slug;
-    PublishKnowledge(draft);
+    KnowledgeRevision.Publish(draft);
   }
   Background.Settle();
   Assert.Equal(["en 1 Published"], StagesOf(slug));
   // A writer still cannot: publishing is a reviewer's step.
   runas (Wren) {
-    var draft = NewKnowledgeArticle(KnowledgeSection.Single(s => s.Slug == "presets"), "Rename a preset");
+    var draft = KnowledgeSection.Single(s => s.Slug == "presets").NewArticle("Rename a preset");
     draft.Body = "Double-click its name.";
     UnitOfWork.Commit();
-    Assert.Denied(() => PublishKnowledge(draft));
+    Assert.Denied(() => KnowledgeRevision.Publish(draft));
   }
 }
 
@@ -158,46 +158,46 @@ void a_published_version_is_frozen_and_the_next_one_is_a_new_draft() {
     var v1 = VersionOf(slug, "en", KnowledgeStage.Published);
     Assert.Denied(() => v1.Title = "Changed");
     Assert.Denied(() => v1.Body = "Changed");
-    var next = KnowledgeDraft(v1.Article);
+    var next = v1.Article.Draft();
     Assert.Equal(2, next.Number);
-    Assert.Equal("Run the installer.", BodyOf(next));
+    Assert.Equal("Run the installer.", next.BodyMarkdown());
     next.Body = "Run the installer, then restart.";
     next.ChangeNote = "Restart after installing.";
     UnitOfWork.Commit();
     // Asked again, the same draft — one at a time per language.
-    Assert.Equal(next.Id, KnowledgeDraft(v1.Article).Id);
+    Assert.Equal(next.Id, v1.Article.Draft().Id);
   }
   // Readers still read version 1 while version 2 is written.
-  runas (Pia) { Assert.Equal("Run the installer.", KnowledgeArticleView(slug).Body); }
-  runas (Wren) { SendKnowledgeForReview(VersionOf(slug, "en", KnowledgeStage.Draft)); }
+  runas (Pia) { Assert.Equal("Run the installer.", KnowledgeArticle.View(slug).Body); }
+  runas (Wren) { VersionOf(slug, "en", KnowledgeStage.Draft).SendForReview(); }
   Background.Settle();
-  runas (Eda) { PublishKnowledge(VersionOf(slug, "en", KnowledgeStage.InReview)); }
+  runas (Eda) { KnowledgeRevision.Publish(VersionOf(slug, "en", KnowledgeStage.InReview)); }
   Background.Settle();
   Assert.Equal(["en 1 Superseded", "en 2 Published"], StagesOf(slug));
-  runas (Pia) { Assert.Equal("Run the installer, then restart.", KnowledgeArticleView(slug).Body); }
+  runas (Pia) { Assert.Equal("Run the installer, then restart.", KnowledgeArticle.View(slug).Body); }
   // An earlier version comes back as a new draft.
   runas (Wren) {
-    var back = KnowledgeDraftFrom(VersionOf(slug, "en", KnowledgeStage.Superseded));
+    var back = VersionOf(slug, "en", KnowledgeStage.Superseded).DraftAgain();
     Assert.Equal(3, back.Number);
     Assert.Equal("Back to version 1", back.ChangeNote);
-    Assert.Equal("Run the installer.", BodyOf(back));
+    Assert.Equal("Run the installer.", back.BodyMarkdown());
   }
 }
 
 [Test(Lumen)]
 void an_archived_article_is_read_by_nobody_outside_the_team_and_comes_back() {
   var slug = Published("installing", "Install Lumen on Linux", "Use the AppImage.");
-  runas (Wren) { Assert.Denied(() => ArchiveKnowledge(KnowledgeArticle.Single(a => a.Slug == slug))); }
-  runas (Eda) { ArchiveKnowledge(KnowledgeArticle.Single(a => a.Slug == slug), "We no longer build for Linux."); }
+  runas (Wren) { Assert.Denied(() => KnowledgeArticle.Archive(KnowledgeArticle.Single(a => a.Slug == slug))); }
+  runas (Eda) { KnowledgeArticle.Archive(KnowledgeArticle.Single(a => a.Slug == slug), "We no longer build for Linux."); }
   Background.Settle();
   runas (Pia) {
-    Assert.False(KnowledgeArticleView(slug).Found);
-    Assert.Equal(0, SearchKnowledge("AppImage").Hits.Count);
+    Assert.False(KnowledgeArticle.View(slug).Found);
+    Assert.Equal(0, KnowledgeArticle.Search("AppImage").Hits.Count);
     Assert.Equal(0, KnowledgeRevision.Count());
   }
-  runas (Eda) { RestoreKnowledge(KnowledgeArticle.Single(a => a.Slug == slug)); }
+  runas (Eda) { KnowledgeArticle.Restore(KnowledgeArticle.Single(a => a.Slug == slug)); }
   Background.Settle();
-  runas (Pia) { Assert.True(KnowledgeArticleView(slug).Found); }
+  runas (Pia) { Assert.True(KnowledgeArticle.View(slug).Found); }
   Assert.Equal(["archived: " + slug, "restored: " + slug], Told().Where(t => t.StartsWith("archived") || t.StartsWith("restored")).ToList());
 }
 
@@ -205,16 +205,16 @@ void an_archived_article_is_read_by_nobody_outside_the_team_and_comes_back() {
 void a_draft_never_sent_can_be_thrown_away_and_its_article_with_it() {
   var slug = "";
   runas (Wren) {
-    var draft = NewKnowledgeArticle(KnowledgeSection.Single(s => s.Slug == "colour"), "Colour grading");
+    var draft = KnowledgeSection.Single(s => s.Slug == "colour").NewArticle("Colour grading");
     slug = draft.Article.Slug;
-    DiscardKnowledgeDraft(draft);
+    draft.Discard();
     Assert.Equal(0, KnowledgeArticle.Count(a => a.Slug == slug));
   }
   // A published article keeps its history: its versions cannot be thrown away, nor the article deleted.
   var kept = Published("colour", "Colour grading", "Start with the tone curve.");
   runas (Wren) {
     var v1 = VersionOf(kept, "en", KnowledgeStage.Published);
-    Assert.Throws<ValidationException>(() => DiscardKnowledgeDraft(v1));
+    Assert.Throws<ValidationException>(() => v1.Discard());
     Assert.Denied(() => v1.Delete());
     Assert.Denied(() => v1.Article.Delete());
   }
@@ -223,10 +223,38 @@ void a_draft_never_sent_can_be_thrown_away_and_its_article_with_it() {
 [Test(Lumen)]
 void a_photographer_writes_nothing_and_reads_no_draft_or_step() {
   var slug = Published("installing", "Update Lumen", "Choose Check for updates.");
-  runas (Wren) { KnowledgeDraft(KnowledgeArticle.Single(a => a.Slug == slug)); }
+  runas (Wren) { KnowledgeArticle.Single(a => a.Slug == slug).Draft(); }
   runas (Pia) {
     Assert.Equal(1, KnowledgeRevision.Count());
     Assert.Equal(0, KnowledgeStep.Count());
-    Assert.Denied(() => NewKnowledgeArticle(KnowledgeSection.Single(s => s.Slug == "installing"), "Mine"));
+    Assert.Denied(() => KnowledgeSection.Single(s => s.Slug == "installing").NewArticle("Mine"));
+  }
+}
+
+/// The desk's doors check who calls them before they read anything: a reader who may not write is refused by the door's
+/// own rule, never by a row it reached, and nothing is written.
+[Test(Lumen)]
+void the_desks_doors_refuse_a_reader_who_may_not_write() {
+  var section = Guid.Empty;
+  var category = Guid.Empty;
+  var draft = Guid.Empty;
+  runas (Wren) {
+    var s = KnowledgeSection.OrderBy(x => x.Slug).First();
+    section = s.Id;
+    category = s.Category.Id;
+    draft = s.NewArticle("A draft nobody else touches").Id;
+  }
+  runas (Pia) {
+    var saved = Assert.Throws<ValidationException>(() => KnowledgeRevision.SaveDraft(draft, "Mine now", "", ""));
+    Assert.Contains("Only a writer or a reviewer", saved.Message);
+    var started = Assert.Throws<ValidationException>(() => KnowledgeSection.StartArticle(section, "Mine", false));
+    Assert.Contains("Only a writer or a reviewer", started.Message);
+    var renamed = Assert.Throws<ValidationException>(() => KnowledgeCategory.Change(category, "Mine", "", false));
+    Assert.Contains("Only a person who manages", renamed.Message);
+  }
+  runas (Owen) {
+    Assert.Equal("A draft nobody else touches", KnowledgeRevision.Single(r => r.Id == draft).Title);
+    Assert.Equal(0, KnowledgeRevision.Count(r => r.Title == "Mine"));
+    Assert.Equal(0, KnowledgeCategory.Count(c => c.Name == "Mine"));
   }
 }

@@ -1,0 +1,19 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// The help centre's LAYOUT: the frame — the app's design of it — with the routed page inside. Every help-centre page
+/// names it, so moving from one page to another swaps only the page: the site's header, its language switch, its
+/// account and its chat stay on screen, and keep what they hold.
+[Layout]
+[AllowAnonymous]
+internal component HelpCentreLayout() { render { HelpCentreFrame { Outlet; } } }
+
+//
+// Each page is routed inside the help centre's layout, whose frame (`HelpCentreFrame`) an app designs to put the pages in
+// its own site — so it keeps the kit's pages, their addresses and their heads, and its frame stays on screen between them. An app that wants a page at another
+// address takes it over by name, and writes its own head.
+//
+// The head is what a search engine reads in the first response, so it is computed from the PUBLIC rows only — what a
+// signed-out visitor may read — whoever asked for the page.

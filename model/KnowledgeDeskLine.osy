@@ -1,0 +1,28 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.MarkdownEditor;
+
+/// One article in the desk's list.
+[Composable]
+internal component KnowledgeDeskLine(KnowledgeArticleHead a, KnowledgeVersionHead? shown, List<KnowledgeLanguageState> languages, string href) {
+  render {
+    Box(role: UiRole.ListItem, borderBW: 1, border: Colors.Border) {
+      Link(href: href, label: shown == null ? a.Slug : shown!.Title, color: Colors.OnSurface, textDecoration: TextDecoration.None) {
+        Row(gap: 4, px: 4, py: 3, align: Align.Center, justify: Justify.Between, wrap: Wrapping.Wrap) {
+          Stack(gap: 1, minW: "0", grow: 1) {
+            Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+              Text(shown == null ? a.Slug : shown!.Title, fontWeight: FontWeight.Semibold);
+              if (a.Audience == KnowledgeAudience.Team || a.CategoryTeamOnly) { Badge("Team only", tone: Tone.Warning); }
+              if (a.Archived) { Badge("Archived", tone: Tone.Ghost); }
+            }
+            Text(a.CategoryName + " › " + a.SectionName, fontSize: FontSize.Caption, color: Colors.TextMuted);
+          }
+          Row(gap: 1, align: Align.Center, wrap: Wrapping.Wrap, label: "Languages") {
+            foreach (var l in languages) { KnowledgeLanguageChip(l); }
+          }
+        }
+      }
+    }
+  }
+}

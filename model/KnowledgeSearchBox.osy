@@ -1,0 +1,25 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// The search box — Enter or the button opens the results.
+[Composable]
+[AllowAnonymous]
+internal component KnowledgeSearchBox(string query = "") {
+  string q = query;
+  action Go() {
+    var words = KnowledgeArticle.SearchWords(q);
+    if (words.Count == 0) { return; }
+    Navigation.Go(KnowledgePlaces.HelpCentrePath("search/" + string.Join("-", words)));
+  }
+  render {
+    Row(gap: 2, w: "100%", align: Align.End, role: UiRole.Search, label: "Search the help centre") {
+      Box(grow: 1, minW: "0") {
+        Field("Search the help centre", value: q, type: "search", placeholder: "Describe what you are trying to do",
+              onEnter: Go);
+      }
+      Button("Search", onPress: Go, tone: Tone.Primary);
+    }
+  }
+}

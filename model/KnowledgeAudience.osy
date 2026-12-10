@@ -1,0 +1,10 @@
+namespace Osysharp.KnowledgeBase;
+
+/// Who may read a category's or an article's published words. An article is for everyone only when its category is.
+/// ⚠ Appended, never inserted: an enum is stored by position.
+public enum KnowledgeAudience {
+  /// Anybody — signed in or not, and every search engine.
+  [Label("Everyone")] Everyone,
+  /// Only the team (`ReadsTeamKnowledge`) — never a customer, never the public help centre, never a customer's search.
+  [Label("The team only")] Team,
+}

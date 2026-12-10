@@ -1,0 +1,13 @@
+namespace Osysharp.KnowledgeBase;
+
+/// A reviewer sent a version back to its writer, with what to change (`Step.Note`).
+[Event("Sent back")]
+public sealed class ArticleSentBack {
+  public KnowledgeRevision Revision;
+  public KnowledgeStep Step;
+  /// "Sent back: the screenshots are from the old settings page." — what the reviewer said to change.
+  public override string Sentence() {
+    var note = Step.Note ?? "";
+    return note != "" ? $"Sent back: {note}" : "Your article was sent back with changes to make.";
+  }
+}

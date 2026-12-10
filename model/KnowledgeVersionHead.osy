@@ -1,0 +1,36 @@
+namespace Osysharp.KnowledgeBase;
+
+/// One version of an article, as the desk reads it — everything but its words, which the editor reads by itself.
+public class KnowledgeVersionHead {
+  public Guid Id = Guid.Empty;
+  public Guid Article = Guid.Empty;
+  public string Language = "";
+  public int Number;
+  public KnowledgeStage Stage = KnowledgeStage.Draft;
+  public string Title = "";
+  public string Summary = "";
+  public string ChangeNote = "";
+  public Guid Author = Guid.Empty;
+  public string AuthorName = "";
+  public DateTime Created;
+  public DateTime? SubmittedAt;
+  public DateTime? PublishedAt;
+  public string PublishedBy = "";
+
+  /// What the desk's list shows of one article: its title (its original's newest version), and how its languages stand.
+  internal static KnowledgeVersionHead? ShownFor(KnowledgeArticleHead article, List<KnowledgeVersionHead> versions) {
+    var mine = versions.Where(v => v.Article == article.Id).ToList();
+    return mine.Where(v => v.Language == article.Language).OrderByDescending(v => v.Number).FirstOrDefault()
+        ?? mine.OrderByDescending(v => v.Number).FirstOrDefault();
+  }
+
+  /// When something last happened to the article — a version written, sent or published.
+  internal static DateTime LastTouched(Guid article, List<KnowledgeVersionHead> versions) {
+    var last = DateTime.MinValue;
+    foreach (var v in versions.Where(v => v.Article == article).ToList()) {
+      var at = v.PublishedAt ?? v.SubmittedAt ?? v.Created;
+      if (at > last) { last = at; }
+    }
+    return last;
+  }
+}

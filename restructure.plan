@@ -1,0 +1,549 @@
+# restructure.plan — Osysharp.KnowledgeBase
+# Written by `osy restructure --plan`. It changes no source: review it in a diff, then choose
+#   a home: add `pin <Name> -> <Type>` under "pins";
+#   a name: edit the third column of its line in the rename list;
+#   a class or an actor stays a type where it is: add `keep <Name>` under "pins";
+#   a narrower member: add `private <Name>` or `internal <Name>` under "pins" (the tool never narrows by itself).
+# Run `osy restructure --plan` again: it keeps your lines and checks each one.
+# `osy restructure --apply` moves exactly the rows below, and refuses a plan the code no longer gives.
+#
+# folder: the whole package
+# 155 declarations: 66 given a home (10 as instance members, 1 beside their type), 0 tied, 4 with no home, 85 stay.
+# names: 64 renamed, 0 need a name, 1 keep theirs.
+
+## dependents — 3 projects use the package: read for what they name, rewritten by --apply, checked and tested with it
+../../Apps/harbour               app
+../privacy-knowledge-base        package
+../privacy-knowledge-base/tests  app
+
+## docs — 2 pages read, 4 osy samples: rewritten by --apply through the same map; a part of a sample that does not parse is left as it is
+../../Docs/reference/ui/knowledge-kit.md
+README.md
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/knowledge-kit.md:50
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/knowledge-kit.md:60
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/knowledge-kit.md:66
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/knowledge-kit.md:73
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/knowledge-kit.md:81
+# left untouched, does not parse as Osy#: ../../Docs/reference/ui/knowledge-kit.md:88
+# left untouched, does not parse as Osy#: README.md:15
+
+## prose that may name a moved declaration — bare words, not rewritten: read each, and rewrite the ones that mean it
+# ../../Apps/harbour/locales/ar.Osysharp.Conversations.osy:389: ArchiveKnowledge
+# ../../Apps/harbour/locales/ar.Osysharp.Inbox.osy:2116: RestoreKnowledge
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:10: EditKnowledgeCategory
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:13: AddKnowledgeSection
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:14: AddKnowledgeSection
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:16: EditKnowledgeSection
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:18: AddKnowledgeSection
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:191: KnowledgeDraftFrom
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:192: KnowledgeDraftFrom
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:20: EditKnowledgeCategory
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:23: DeleteKnowledgeCategory
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:24: DeleteKnowledgeCategory
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:28: DeleteKnowledgeSection
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:29: DeleteKnowledgeSection
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:327: KnowledgeLanguageOrSource
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:328: KnowledgeLanguageOrSource
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:33: DiscardKnowledgeDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:34: DiscardKnowledgeDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:38: DiscardKnowledgeVersion
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:39: DiscardKnowledgeVersion
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:43: EditKnowledgeSection
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:44: EditKnowledgeSection
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:602: KnowledgeTabLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:603: KnowledgeTabLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:605: KnowledgeTabLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:607: KnowledgeTabLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:609: KnowledgeTabLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:611: KnowledgeTabLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:613: KnowledgeTabLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:615: KnowledgeTabLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:617: KnowledgeTabLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:619: KnowledgeTabLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:621: KnowledgeTabLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:623: KnowledgeTabLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:625: KnowledgeTabLabel
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:632: NewKnowledgeArticle
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:633: NewKnowledgeArticle
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:637: OpenKnowledgeDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:638: OpenKnowledgeDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:640: KnowledgeDeskStep
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:735: PlaceKnowledgeArticle
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:736: PlaceKnowledgeArticle
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:740: PublishKnowledge
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:741: PublishKnowledge
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:742: PublishKnowledge
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:745: RestoreKnowledgeVersion
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:746: RestoreKnowledgeVersion
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:748: KnowledgeDeskStep
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:751: SaveKnowledgeDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:752: SaveKnowledgeDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:755: SaveKnowledgeDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:759: SaveKnowledgeDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:762: SaveKnowledgeDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:765: SaveKnowledgeDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:767: NewKnowledgeArticle
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:769: SaveKnowledgeDraft
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:773: SendKnowledgeBack
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:774: SendKnowledgeBack
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:778: StartKnowledgeArticle
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:779: StartKnowledgeArticle
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:783: TakeKnowledgeStep
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:784: TakeKnowledgeStep
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:787: TakeKnowledgeStep
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:790: TakeKnowledgeStep
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:793: TakeKnowledgeStep
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:796: TakeKnowledgeStep
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:799: TakeKnowledgeStep
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:7: AddKnowledgeCategory
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:802: TakeKnowledgeStep
+# ../../Apps/harbour/locales/ar.Osysharp.Knowledge.osy:8: AddKnowledgeCategory
+# ../../Apps/harbour/locales/sv.Osysharp.Conversations.osy:389: ArchiveKnowledge
+# ../../Apps/harbour/locales/sv.Osysharp.Inbox.osy:2116: RestoreKnowledge
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:10: EditKnowledgeCategory
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:13: AddKnowledgeSection
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:14: AddKnowledgeSection
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:16: EditKnowledgeSection
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:18: AddKnowledgeSection
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:191: KnowledgeDraftFrom
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:192: KnowledgeDraftFrom
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:20: EditKnowledgeCategory
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:23: DeleteKnowledgeCategory
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:24: DeleteKnowledgeCategory
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:28: DeleteKnowledgeSection
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:29: DeleteKnowledgeSection
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:327: KnowledgeLanguageOrSource
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:328: KnowledgeLanguageOrSource
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:33: DiscardKnowledgeDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:34: DiscardKnowledgeDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:38: DiscardKnowledgeVersion
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:39: DiscardKnowledgeVersion
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:43: EditKnowledgeSection
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:44: EditKnowledgeSection
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:602: KnowledgeTabLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:603: KnowledgeTabLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:605: KnowledgeTabLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:607: KnowledgeTabLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:609: KnowledgeTabLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:611: KnowledgeTabLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:613: KnowledgeTabLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:615: KnowledgeTabLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:617: KnowledgeTabLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:619: KnowledgeTabLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:621: KnowledgeTabLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:623: KnowledgeTabLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:625: KnowledgeTabLabel
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:632: NewKnowledgeArticle
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:633: NewKnowledgeArticle
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:637: OpenKnowledgeDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:638: OpenKnowledgeDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:640: KnowledgeDeskStep
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:735: PlaceKnowledgeArticle
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:736: PlaceKnowledgeArticle
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:740: PublishKnowledge
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:741: PublishKnowledge
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:742: PublishKnowledge
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:745: RestoreKnowledgeVersion
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:746: RestoreKnowledgeVersion
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:748: KnowledgeDeskStep
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:751: SaveKnowledgeDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:752: SaveKnowledgeDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:755: SaveKnowledgeDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:759: SaveKnowledgeDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:762: SaveKnowledgeDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:765: SaveKnowledgeDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:767: NewKnowledgeArticle
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:769: SaveKnowledgeDraft
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:773: SendKnowledgeBack
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:774: SendKnowledgeBack
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:778: StartKnowledgeArticle
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:779: StartKnowledgeArticle
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:783: TakeKnowledgeStep
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:784: TakeKnowledgeStep
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:787: TakeKnowledgeStep
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:790: TakeKnowledgeStep
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:793: TakeKnowledgeStep
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:796: TakeKnowledgeStep
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:799: TakeKnowledgeStep
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:7: AddKnowledgeCategory
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:802: TakeKnowledgeStep
+# ../../Apps/harbour/locales/sv.Osysharp.Knowledge.osy:8: AddKnowledgeCategory
+# ../../Docs/reference/ui/knowledge-kit.md:12: KnowledgeByMeaning
+# ../../Docs/reference/ui/knowledge-kit.md:17: DiscardKnowledgeDraft
+# ../../Docs/reference/ui/knowledge-kit.md:17: KnowledgeDraft
+# ../../Docs/reference/ui/knowledge-kit.md:17: KnowledgeDraftFrom
+# ../../Docs/reference/ui/knowledge-kit.md:17: NewKnowledgeArticle
+# ../../Docs/reference/ui/knowledge-kit.md:18: ArchiveKnowledge
+# ../../Docs/reference/ui/knowledge-kit.md:18: PublishKnowledge
+# ../../Docs/reference/ui/knowledge-kit.md:18: RestoreKnowledge
+# ../../Docs/reference/ui/knowledge-kit.md:18: SendKnowledgeBack
+# ../../Docs/reference/ui/knowledge-kit.md:18: SendKnowledgeForReview
+# ../../Docs/reference/ui/knowledge-kit.md:18: TakeKnowledgeBack
+# ../../Docs/reference/ui/knowledge-kit.md:19: KnowledgeArticleView
+# ../../Docs/reference/ui/knowledge-kit.md:19: KnowledgeRecent
+# ../../Docs/reference/ui/knowledge-kit.md:19: KnowledgeShelf
+# ../../Docs/reference/ui/knowledge-kit.md:19: KnowledgeShelves
+# ../../Docs/reference/ui/knowledge-kit.md:19: SearchKnowledge
+# ../../Docs/reference/ui/knowledge-kit.md:19: SuggestKnowledge
+
+## homes — name, kind, home, as; why; how many references name it
+AddKnowledgeCategory          function  -> KnowledgeCategory   static              # names it most · 2 references in 2 files
+AddKnowledgeSection           function  -> KnowledgeSection    static              # names it most · 2 references in 2 files
+ApplyKnowledgeStep            function  -> KnowledgeStep       instance (step)     # first parameter · 1 reference in 1 file
+ArchiveKnowledge              function  -> KnowledgeArticle    static              # first parameter · 4 references in 3 files; used by [Action]
+BodyOf                        function  -> KnowledgeRevision   instance (r)        # first parameter · 8 references in 5 files
+DeleteKnowledgeCategory       function  -> KnowledgeCategory   static              # pinned · 1 reference in 1 file
+DeleteKnowledgeSection        function  -> KnowledgeSection    static              # pinned · 1 reference in 1 file
+DiscardKnowledgeDraft         function  -> KnowledgeRevision   instance (draft)    # first parameter · 3 references in 2 files
+DiscardKnowledgeVersion       function  -> KnowledgeRevision   static              # pinned · 1 reference in 1 file
+EditKnowledgeCategory         function  -> KnowledgeCategory   static              # names it most · 1 reference in 1 file
+EditKnowledgeSection          function  -> KnowledgeSection    static              # names it most · no references
+KnowledgeArticleNow           function  -> KnowledgePage       static              # pinned · 1 reference in 1 file
+KnowledgeArticleView          function  -> KnowledgeArticle    static              # names it most · 29 references in 10 files
+KnowledgeBodyText             function  -> KnowledgeArticle    static              # its users · 1 reference in 1 file
+KnowledgeByMeaning            function  -> KnowledgeArticle    static              # pinned · 10 references in 3 files
+KnowledgeCategoryNow          function  -> KnowledgePage       static              # pinned · 1 reference in 1 file
+KnowledgeDeskPath             function  -> KnowledgePlaces     static              # pinned · 7 references in 3 files
+KnowledgeDeskStep             function  -> KnowledgeArticle    static              # pinned · 2 references in 1 file
+KnowledgeDeskWindow           function  -> KnowledgeArticleHead static              # pinned · 3 references in 1 file
+KnowledgeDraft                function  -> KnowledgeArticle    instance (article)  # first parameter · 9 references in 5 files
+KnowledgeDraftFrom            function  -> KnowledgeRevision   instance (earlier)  # first parameter · 2 references in 2 files
+KnowledgeFrontNow             function  -> KnowledgePage       static              # pinned · 1 reference in 1 file
+KnowledgeHeadFor              function  -> KnowledgeHeadLine   static              # pinned · 11 references in 1 file
+KnowledgeHits                 function  -> KnowledgeArticle    static              # pinned · 3 references in 1 file
+KnowledgeHitsOf               function  -> KnowledgeArticle    static              # names it most · 2 references in 1 file
+KnowledgeInList               function  -> KnowledgeArticleHead static              # pinned · no references
+KnowledgeLanguageOrSource     function  -> KnowledgeArticle    static              # pinned · 2 references in 1 file
+KnowledgeLanguagesOf          function  -> KnowledgeLanguageState static              # pinned · 2 references in 1 file
+KnowledgeLastTouched          function  -> KnowledgeVersionHead static              # pinned · no references
+KnowledgeLinksFor             function  -> KnowledgeArticle    static              # pinned · 3 references in 1 file
+KnowledgeName                 function  -> KnowledgePlaces     static              # pinned · 1 reference in 1 file
+KnowledgeOtherLanguage        function  -> KnowledgeArticle    static              # its users · 3 references in 1 file
+KnowledgePath                 function  -> KnowledgePlaces     static              # pinned · 13 references in 4 files
+KnowledgePlacesNow            function  -> KnowledgePlaces     static              # pinned · 4 references in 1 file
+KnowledgePublishedOf          function  -> KnowledgeRevision   static              # names it most · 3 references in 1 file
+KnowledgeRecent               function  -> KnowledgeArticle    static              # pinned · 2 references in 2 files
+KnowledgeResultsNow           function  -> KnowledgePage       static              # pinned · 1 reference in 1 file
+KnowledgeRightToLeft          function  -> KnowledgeArticle    static              # its users · 3 references in 2 files
+KnowledgeRulesNow             function  -> KnowledgeRules      static              # pinned · 4 references in 3 files
+KnowledgeShelf                function  -> KnowledgeCategory   static              # pinned · 12 references in 4 files
+KnowledgeShelves              function  -> KnowledgeCategory   static              # pinned · 7 references in 4 files
+KnowledgeShownVersion         function  -> KnowledgeVersionHead static              # pinned · 1 reference in 1 file
+KnowledgeSnippet              function  -> KnowledgeArticle    static              # its users · 1 reference in 1 file
+KnowledgeTabLabel             function  -> KnowledgeLanguageState static              # pinned · 1 reference in 1 file
+KnowledgeVersionFor           function  -> KnowledgeArticle    static              # its users · 3 references in 1 file
+KnowledgeWords                function  -> KnowledgeArticle    static              # pinned · 5 references in 3 files
+MoveKnowledgeCategory         function  -> KnowledgeCategory   static              # names it most · 1 reference in 1 file
+NewKnowledgeArticle           function  -> KnowledgeSection    instance (section)  # first parameter · 18 references in 7 files
+NextKnowledgeNumber           function  -> KnowledgeRevision   static              # names it most · 2 references in 1 file
+OpenKnowledgeDraft            function  -> KnowledgeArticle    static              # names it most · 2 references in 1 file
+PlaceKnowledgeArticle         function  -> KnowledgeArticle    static              # pinned · 1 reference in 1 file
+PublishKnowledge              function  -> KnowledgeRevision   static              # first parameter · 14 references in 7 files; used by [Action]
+RestoreKnowledge              function  -> KnowledgeArticle    static              # first parameter · 2 references in 2 files; used by [Action]
+RestoreKnowledgeVersion       function  -> KnowledgeRevision   static              # names it most · 1 reference in 1 file
+SaveKnowledgeDraft            function  -> KnowledgeRevision   static              # names it most · 2 references in 1 file
+SearchKnowledge               function  -> KnowledgeArticle    static              # pinned · 27 references in 11 files
+SearchableText                function  -> KnowledgeRevision   static              # pinned · 2 references in 2 files
+SendKnowledgeBack             function  -> KnowledgeRevision   instance (version)  # first parameter · 5 references in 4 files
+SendKnowledgeForReview        function  -> KnowledgeRevision   instance (draft)    # first parameter · 16 references in 8 files
+StartKnowledgeArticle         function  -> KnowledgeSection    static              # names it most · 1 reference in 1 file
+SuggestKnowledge              function  -> KnowledgeArticle    static              # pinned · 8 references in 4 files
+TakeKnowledgeBack             function  -> KnowledgeRevision   instance (version)  # first parameter · 1 reference in 1 file
+TakeKnowledgeStep             function  -> KnowledgeArticle    instance (article)  # first parameter · 6 references in 1 file
+UniqueKnowledgeSlug           function  -> KnowledgeArticle    static              # names it most · 2 references in 2 files
+UniqueShelfSlug               function  -> KnowledgeCategory   static              # pinned · 2 references in 1 file
+
+## beside — a workflow stays its own type, in its tracked entity's file
+KnowledgeStepping             workflow  -> KnowledgeStep       # it tracks KnowledgeStep; a workflow stays its own type
+
+## files — each goes to a file of its own, named after it, beside the one it leaves (the layout: a file is about one thing)
+KnowledgeAudience             enum      -> model/KnowledgeAudience.osy # from model/Articles.osy
+KnowledgeStage                enum      -> model/KnowledgeStage.osy # from model/Articles.osy
+KnowledgeCategory             entity    -> model/KnowledgeCategory.osy # from model/Articles.osy
+KnowledgeSection              entity    -> model/KnowledgeSection.osy # from model/Articles.osy
+KnowledgeArticle              entity    -> model/KnowledgeArticle.osy # from model/Articles.osy
+KnowledgeRevision             entity    -> model/KnowledgeRevision.osy # from model/Articles.osy
+KnowledgeStepKind             enum      -> model/KnowledgeStepKind.osy # from model/Articles.osy
+KnowledgeStepState            enum      -> model/KnowledgeStepState.osy # from model/Articles.osy
+KnowledgeStep                 entity    -> model/KnowledgeStep.osy  # from model/Articles.osy
+KnowledgeStepping             workflow  -> model/KnowledgeStep.osy  # from model/Articles.osy
+KnowledgeArticleHead          class     -> model/KnowledgeArticleHead.osy # from model/DeskReads.osy
+KnowledgeVersionHead          class     -> model/KnowledgeVersionHead.osy # from model/DeskReads.osy
+KnowledgeStepHead             class     -> model/KnowledgeStepHead.osy # from model/DeskReads.osy
+KnowledgeLanguageState        class     -> model/KnowledgeLanguageState.osy # from model/DeskReads.osy
+KnowledgeDeskList             enum      -> model/KnowledgeDeskList.osy # from model/DeskReads.osy
+KnowledgeSectionChoice        class     -> model/KnowledgeSectionChoice.osy # from model/DeskReads.osy
+KnowledgeSectionLine          class     -> model/KnowledgeSectionLine.osy # from model/KnowledgeDesk.osy
+KnowledgeLink                 class     -> model/KnowledgeLink.osy  # from model/Reading.osy
+KnowledgeArticleView          class     -> model/KnowledgeArticleView.osy # from model/Reading.osy
+KnowledgeShelfSection         class     -> model/KnowledgeShelfSection.osy # from model/Reading.osy
+KnowledgeShelf                class     -> model/KnowledgeShelf.osy # from model/Reading.osy
+KnowledgePublished            class     -> model/KnowledgePublished.osy # from model/Reading.osy
+KnowledgeShelved              class     -> model/KnowledgeShelved.osy # from model/Reading.osy
+KnowledgeMatched              class     -> model/KnowledgeMatched.osy # from model/Reading.osy
+KnowledgeCategoryCount        class     -> model/KnowledgeCategoryCount.osy # from model/Reading.osy
+KnowledgeHit                  class     -> model/KnowledgeHit.osy   # from model/Reading.osy
+KnowledgeResults              class     -> model/KnowledgeResults.osy # from model/Reading.osy
+KnowledgeSitemap              function  -> model/KnowledgeSitemap.osy # from model/Reading.osy
+KnowledgePage                 class     -> model/KnowledgePage.osy  # from model/Reading.osy
+KnowledgeHeadLine             class     -> model/KnowledgeHeadLine.osy # from model/Reading.osy
+ReadsTeamKnowledge            policy    -> model/ReadsTeamKnowledge.osy # from model/Setup.osy
+WritesKnowledge               policy    -> model/WritesKnowledge.osy # from model/Setup.osy
+ReviewsKnowledge              policy    -> model/ReviewsKnowledge.osy # from model/Setup.osy
+ManagesKnowledge              policy    -> model/ManagesKnowledge.osy # from model/Setup.osy
+KnowledgeSetup                class     -> model/KnowledgeSetup.osy # from model/Setup.osy
+ArticleSentForReview          class     -> model/ArticleSentForReview.osy # from model/Setup.osy
+ArticlePublished              class     -> model/ArticlePublished.osy # from model/Setup.osy
+ArticleSentBack               class     -> model/ArticleSentBack.osy # from model/Setup.osy
+ArticleArchived               class     -> model/ArticleArchived.osy # from model/Setup.osy
+ArticleRestored               class     -> model/ArticleRestored.osy # from model/Setup.osy
+KnowledgePlaces               class     -> model/KnowledgePlaces.osy # from model/Setup.osy
+KnowledgeSettings             entity    -> model/KnowledgeSettings.osy # from model/Setup.osy
+KnowledgeRules                class     -> model/KnowledgeRules.osy # from model/Setup.osy
+KnowledgeCategoryRow          class     -> model/KnowledgeCategoryRow.osy # from model/Shelves.osy
+
+## stays
+ArticleArchived               class     # its full name is a stored key — every event raised keeps `Osysharp.KnowledgeBase.ArticleArchived`, and its webhook name is made from it — and no migration line renames one
+ArticlePublished              class     # its full name is a stored key — every event raised keeps `Osysharp.KnowledgeBase.ArticlePublished`, and its webhook name is made from it — and no migration line renames one
+ArticleRestored               class     # its full name is a stored key — every event raised keeps `Osysharp.KnowledgeBase.ArticleRestored`, and its webhook name is made from it — and no migration line renames one
+ArticleSentBack               class     # a class with behaviour stays its own type
+ArticleSentForReview          class     # a class with behaviour stays its own type
+HelpCentreArticle             component # a type of its own
+HelpCentreArticlePage         component # a type of its own
+HelpCentreCategory            component # a type of its own
+HelpCentreCategoryPage        component # a type of its own
+HelpCentreFrame               component # a type of its own
+HelpCentreFront               component # a type of its own
+HelpCentreLayout              component # a type of its own
+HelpCentrePage                component # a type of its own
+HelpCentreResultsPage         component # a type of its own
+HelpCentreSearch              component # a type of its own
+HelpCentreSearchPage          component # a type of its own
+KnowledgeArticle              entity    # a type of its own
+KnowledgeArticleBody          component # a type of its own
+KnowledgeArticleDesk          component # a type of its own
+KnowledgeArticleDeskPage      component # a type of its own
+KnowledgeArticleHead          class     # a class the plan gives members stays its own type
+KnowledgeArticleLanguagePage  component # a type of its own
+KnowledgeArticlePage          component # a type of its own
+KnowledgeArticleView          class     # kept a type of its own: your `keep` line
+KnowledgeAskSomebody          component # a type of its own
+KnowledgeAudience             enum      # an enum keeps its name and place (it may type a stored field)
+KnowledgeBareFrame            component # a type of its own
+KnowledgeCategoriesPage       component # a type of its own
+KnowledgeCategory             entity    # a type of its own
+KnowledgeCategoryCard         component # a type of its own
+KnowledgeCategoryCount        class     # kept a type of its own: your `keep` line
+KnowledgeCategoryPage         component # a type of its own
+KnowledgeDesk                 component # a type of its own
+KnowledgeDeskLine             component # a type of its own
+KnowledgeDeskList             enum      # an enum keeps its name and place (it may type a stored field)
+KnowledgeDeskPage             component # a type of its own
+KnowledgeDraftPane            component # a type of its own
+KnowledgeFront                component # a type of its own
+KnowledgeHeadLine             class     # a class the plan gives members stays its own type
+KnowledgeHero                 component # a type of its own
+KnowledgeHistoryPane          component # a type of its own
+KnowledgeHit                  class     # kept a type of its own: your `keep` line
+KnowledgeHitList              component # a type of its own
+KnowledgeLanguageChip         component # a type of its own
+KnowledgeLanguageState        class     # a class the plan gives members stays its own type
+KnowledgeLink                 class     # kept a type of its own: your `keep` line
+KnowledgeLinkList             component # a type of its own
+KnowledgeLivePane             component # a type of its own
+KnowledgeLoading              component # a type of its own
+KnowledgeMatched              class     # kept a type of its own: your `keep` line
+KnowledgeNoVersionPane        component # a type of its own
+KnowledgeNotHere              component # a type of its own
+KnowledgePage                 class     # a class the plan gives members stays its own type
+KnowledgePlacePane            component # a type of its own
+KnowledgePlaces               class     # a class the plan gives members stays its own type
+KnowledgePublished            class     # kept a type of its own: your `keep` line
+KnowledgeQuickSearch          component # a type of its own
+KnowledgeResults              class     # kept a type of its own: your `keep` line
+KnowledgeResultsPage          component # a type of its own
+KnowledgeReviewPage           component # a type of its own
+KnowledgeReviewQueue          component # a type of its own
+KnowledgeRevision             entity    # a type of its own
+KnowledgeRules                class     # a class the plan gives members stays its own type
+KnowledgeSearchBox            component # a type of its own
+KnowledgeSection              entity    # a type of its own
+KnowledgeSettings             entity    # a type of its own
+KnowledgeSetup                class     # its full name is a stored key — `Osysharp.KnowledgeBase.KnowledgeSetup.<Field>` keys the organization's policy rules and their exceptions — and no migration line renames one
+KnowledgeShelf                class     # kept a type of its own: your `keep` line
+KnowledgeShelfCard            component # a type of its own
+KnowledgeShelfSection         class     # kept a type of its own: your `keep` line
+KnowledgeShelved              class     # kept a type of its own: your `keep` line
+KnowledgeShelvesDesk          component # a type of its own
+KnowledgeSitemap              function  # `[Serve]` keeps it a top-level function: a class's member may not carry it
+KnowledgeStage                enum      # an enum keeps its name and place (it may type a stored field)
+KnowledgeStartDialog          component # a type of its own
+KnowledgeStep                 entity    # a type of its own
+KnowledgeStepKind             enum      # an enum keeps its name and place (it may type a stored field)
+KnowledgeStepState            enum      # an enum keeps its name and place (it may type a stored field)
+KnowledgeSuggestingField      component # a type of its own
+KnowledgeTrail                component # a type of its own
+KnowledgeVersionHead          class     # a class the plan gives members stays its own type
+ManagesKnowledge              policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+ReadsTeamKnowledge            policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+ReviewsKnowledge              policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+WritesKnowledge               policy    # a virtual or supplied policy is answered by its top-level name; it stays (design §2.3)
+
+## ties — nothing is guessed: each stays where it is until you pin it
+
+## no home — nothing ties it to one of the folder's types; it stays
+KnowledgeCategoryRow          class     # 2 references in 1 file
+KnowledgeSectionChoice        class     # 5 references in 1 file
+KnowledgeSectionLine          class     # 2 references in 1 file
+KnowledgeStepHead             class     # 3 references in 1 file
+
+## could be instance — its first parameter is its home, but it is published by name, a saga undo calls it, it has overloads, a caller passes null or it is [JudgedFor] a parameter, so it stays static
+ArchiveKnowledge              # [Action]
+PublishKnowledge              # [Action]
+RestoreKnowledge              # [Action]
+
+## could be private — every reference is inside its home; the tool never narrows, a reviewer may (`private <Name>` under "pins")
+ApplyKnowledgeStep
+KnowledgeBodyText
+KnowledgeHits
+KnowledgeHitsOf
+KnowledgeOtherLanguage
+KnowledgeSnippet
+KnowledgeVersionFor
+
+## internal components — public, and drawn only by the package's own components: --apply writes `internal component` (a public component is the package's surface; draw it from an app, or name it in the package's docs, to keep it public)
+KnowledgeLoading              # drawn only by KnowledgeArticlePage, KnowledgeCategoryPage, KnowledgeFront, KnowledgeResultsPage
+KnowledgeHero                 # drawn only by KnowledgeFront, KnowledgeResultsPage
+KnowledgeSearchBox            # drawn only by KnowledgeHero, KnowledgeNotHere
+KnowledgeShelfCard            # drawn only by KnowledgeFront
+KnowledgeLinkList             # drawn only by KnowledgeArticlePage, KnowledgeCategoryPage, KnowledgeFront
+KnowledgeAskSomebody          # drawn only by KnowledgeArticlePage, KnowledgeCategoryPage, KnowledgeFront, KnowledgeNotHere, KnowledgeResultsPage
+KnowledgeTrail                # drawn only by KnowledgeArticlePage, KnowledgeCategoryPage
+KnowledgeNotHere              # drawn only by KnowledgeArticlePage, KnowledgeCategoryPage
+KnowledgeArticleBody          # drawn only by KnowledgeArticlePage, KnowledgeSuggestingField
+KnowledgeDeskLine             # drawn only by KnowledgeDesk
+KnowledgeLanguageChip         # drawn only by KnowledgeDeskLine
+KnowledgeStartDialog          # drawn only by KnowledgeDesk
+KnowledgeDraftPane            # drawn only by KnowledgeArticleDesk
+KnowledgeLivePane             # drawn only by KnowledgeArticleDesk
+KnowledgeNoVersionPane        # drawn only by KnowledgeArticleDesk
+KnowledgePlacePane            # drawn only by KnowledgeArticleDesk
+KnowledgeHistoryPane          # drawn only by KnowledgeArticleDesk
+KnowledgeCategoryCard         # drawn only by KnowledgeShelvesDesk
+
+## areas — an area's static partial class, a new home: `class <Class> -> <folder>/`; pin to `<Class>`, or to a part `<Class>.<Part>`
+# suggested — top-level declarations with no home that share a subject; to make one an area, write its line without
+# the `#` and pin its declarations (nothing moves until you do):
+# class Knowledge -> model/Knowledging/     # KnowledgeCategoryRow, KnowledgeSectionChoice, KnowledgeSectionLine, KnowledgeStepHead share "Knowledge", and no type fits them
+
+## pins
+pin DeleteKnowledgeCategory -> KnowledgeCategory
+pin DeleteKnowledgeSection -> KnowledgeSection
+pin DiscardKnowledgeVersion -> KnowledgeRevision
+pin KnowledgeArticleNow -> KnowledgePage
+pin KnowledgeByMeaning -> KnowledgeArticle
+pin KnowledgeCategoryNow -> KnowledgePage
+pin KnowledgeDeskPath -> KnowledgePlaces
+pin KnowledgeDeskStep -> KnowledgeArticle
+pin KnowledgeDeskWindow -> KnowledgeArticleHead
+pin KnowledgeFrontNow -> KnowledgePage
+pin KnowledgeHeadFor -> KnowledgeHeadLine
+pin KnowledgeHits -> KnowledgeArticle
+pin KnowledgeInList -> KnowledgeArticleHead
+pin KnowledgeLanguageOrSource -> KnowledgeArticle
+pin KnowledgeLanguagesOf -> KnowledgeLanguageState
+pin KnowledgeLastTouched -> KnowledgeVersionHead
+pin KnowledgeLinksFor -> KnowledgeArticle
+pin KnowledgeName -> KnowledgePlaces
+pin KnowledgePath -> KnowledgePlaces
+pin KnowledgePlacesNow -> KnowledgePlaces
+pin KnowledgeRecent -> KnowledgeArticle
+pin KnowledgeResultsNow -> KnowledgePage
+pin KnowledgeRulesNow -> KnowledgeRules
+pin KnowledgeShelf -> KnowledgeCategory
+pin KnowledgeShelves -> KnowledgeCategory
+pin KnowledgeShownVersion -> KnowledgeVersionHead
+pin KnowledgeTabLabel -> KnowledgeLanguageState
+pin KnowledgeWords -> KnowledgeArticle
+pin PlaceKnowledgeArticle -> KnowledgeArticle
+pin SearchKnowledge -> KnowledgeArticle
+pin SearchableText -> KnowledgeRevision
+pin SuggestKnowledge -> KnowledgeArticle
+pin UniqueShelfSlug -> KnowledgeCategory
+keep KnowledgeArticleView
+keep KnowledgeCategoryCount
+keep KnowledgeHit
+keep KnowledgeLink
+keep KnowledgeMatched
+keep KnowledgePublished
+keep KnowledgeResults
+keep KnowledgeShelf
+keep KnowledgeShelfSection
+keep KnowledgeShelved
+
+## rename list — old name, the tool's proposal, the name it gets. Edit the third column to choose another.
+AddKnowledgeCategory          KnowledgeCategory.AddKnowledgeCategory       KnowledgeCategory.Create                     # needs a name: a query verb of every entity (`Add`); yours
+AddKnowledgeSection           KnowledgeSection.AddKnowledgeSection         KnowledgeSection.Create                      # needs a name: a query verb of every entity (`Add`); yours
+ApplyKnowledgeStep            step.ApplyKnowledgeStep                      step.Apply                                   # needs a name: one word (candidate `Apply`); yours
+ArchiveKnowledge              KnowledgeArticle.ArchiveKnowledge            KnowledgeArticle.Archive                     # yours
+BodyOf                        r.BodyOf                                     r.BodyMarkdown                               # yours
+DeleteKnowledgeCategory       KnowledgeCategory.DeleteKnowledgeCategory    KnowledgeCategory.DeleteIfEmpty              # needs a name: a query verb of every entity (`Delete`); yours
+DeleteKnowledgeSection        KnowledgeSection.DeleteKnowledgeSection      KnowledgeSection.DeleteIfEmpty               # needs a name: a query verb of every entity (`Delete`); yours
+DiscardKnowledgeDraft         draft.DiscardKnowledgeDraft                  draft.Discard                                # yours
+DiscardKnowledgeVersion       KnowledgeRevision.DiscardKnowledgeVersion    KnowledgeRevision.DiscardFromDesk            # yours
+EditKnowledgeCategory         KnowledgeCategory.EditKnowledgeCategory      KnowledgeCategory.Change                     # needs a name: one word (candidate `Edit`); yours
+EditKnowledgeSection          KnowledgeSection.EditKnowledgeSection        KnowledgeSection.Change                      # needs a name: one word (candidate `Edit`); yours
+KnowledgeArticleNow           KnowledgePage.ArticleNow                     KnowledgePage.ForArticle                     # yours
+KnowledgeArticleView          KnowledgeArticle.KnowledgeArticleView        KnowledgeArticle.View                        # needs a name: one word (candidate `View`); yours
+KnowledgeBodyText             KnowledgeArticle.BodyText                    KnowledgeArticle.BodyText
+KnowledgeByMeaning            KnowledgeArticle.ByMeaning                   KnowledgeArticle.SearchByMeaning             # yours
+KnowledgeCategoryNow          KnowledgePage.CategoryNow                    KnowledgePage.ForCategory                    # yours
+KnowledgeDeskPath             KnowledgePlaces.DeskPath                     KnowledgePlaces.DeskPath
+KnowledgeDeskStep             KnowledgeArticle.DeskStep                    KnowledgeArticle.TakeDeskStep                # yours
+KnowledgeDeskWindow           KnowledgeArticleHead.DeskWindow              KnowledgeArticleHead.DeskWindow
+KnowledgeDraft                article.KnowledgeDraft                       article.Draft                                # needs a name: one word (candidate `Draft`); yours
+KnowledgeDraftFrom            earlier.DraftFrom                            earlier.DraftAgain                           # yours
+KnowledgeFrontNow             KnowledgePage.FrontNow                       KnowledgePage.ForFront                       # yours
+KnowledgeHeadFor              KnowledgeHeadLine.KnowledgeHeadFor           KnowledgeHeadLine.ForReader                  # needs a name: a lone preposition (`For`); yours
+KnowledgeHits                 KnowledgeArticle.KnowledgeHits               KnowledgeArticle.Hits                        # needs a name: one word (candidate `Hits`); yours
+KnowledgeHitsOf               KnowledgeArticle.HitsOf                      KnowledgeArticle.HitsOf
+KnowledgeInList               KnowledgeArticleHead.InList                  KnowledgeArticleHead.IsInList                # yours
+KnowledgeLanguageOrSource     KnowledgeArticle.LanguageOrSource            KnowledgeArticle.LanguageOrSource
+KnowledgeLanguagesOf          KnowledgeLanguageState.LanguagesOf           KnowledgeLanguageState.ForLanguages          # yours
+KnowledgeLastTouched          KnowledgeVersionHead.LastTouched             KnowledgeVersionHead.LastTouched
+KnowledgeLinksFor             KnowledgeArticle.LinksFor                    KnowledgeArticle.LinksFor
+KnowledgeName                 KnowledgePlaces.KnowledgeName                KnowledgePlaces.HelpCentreName               # needs a name: the name of a field of its home (`Name`); yours
+KnowledgeOtherLanguage        KnowledgeArticle.OtherLanguage               KnowledgeArticle.OtherLanguage
+KnowledgePath                 KnowledgePlaces.KnowledgePath                KnowledgePlaces.HelpCentrePath               # needs a name: one word (candidate `Path`); yours
+KnowledgePlacesNow            KnowledgePlaces.KnowledgePlacesNow           KnowledgePlaces.Now                          # needs a name: one word (candidate `Now`); yours
+KnowledgePublishedOf          KnowledgeRevision.PublishedOf                KnowledgeRevision.PublishedOf
+KnowledgeRecent               KnowledgeArticle.KnowledgeRecent             KnowledgeArticle.Recent                      # needs a name: one word (candidate `Recent`); yours
+KnowledgeResultsNow           KnowledgePage.ResultsNow                     KnowledgePage.ForSearch                      # yours
+KnowledgeRightToLeft          KnowledgeArticle.RightToLeft                 KnowledgeArticle.RightToLeft
+KnowledgeRulesNow             KnowledgeRules.KnowledgeRulesNow             KnowledgeRules.Now                           # needs a name: one word (candidate `Now`); yours
+KnowledgeShelf                KnowledgeCategory.KnowledgeShelf             KnowledgeCategory.Shelf                      # needs a name: one word (candidate `Shelf`); yours
+KnowledgeShelves              KnowledgeCategory.KnowledgeShelves           KnowledgeCategory.Shelves                    # needs a name: one word (candidate `Shelves`); yours
+KnowledgeShownVersion         KnowledgeVersionHead.ShownVersion            KnowledgeVersionHead.ShownFor                # yours
+KnowledgeSnippet              KnowledgeArticle.KnowledgeSnippet            KnowledgeArticle.Snippet                     # needs a name: one word (candidate `Snippet`); yours
+KnowledgeTabLabel             KnowledgeLanguageState.TabLabel              KnowledgeLanguageState.TabLabel
+KnowledgeVersionFor           KnowledgeArticle.VersionFor                  KnowledgeArticle.VersionFor
+KnowledgeWords                KnowledgeArticle.KnowledgeWords              KnowledgeArticle.SearchWords                 # needs a name: one word (candidate `Words`); yours
+MoveKnowledgeCategory         KnowledgeCategory.MoveKnowledgeCategory      KnowledgeCategory.Reorder                    # needs a name: one word (candidate `Move`); yours
+NewKnowledgeArticle           section.NewKnowledgeArticle                  section.NewArticle                           # yours
+NextKnowledgeNumber           KnowledgeRevision.NextKnowledgeNumber        KnowledgeRevision.NextNumber                 # yours
+OpenKnowledgeDraft            KnowledgeArticle.OpenKnowledgeDraft          KnowledgeArticle.OpenDraft                   # yours
+PlaceKnowledgeArticle         KnowledgeArticle.PlaceKnowledgeArticle       KnowledgeArticle.Place                       # needs a name: one word (candidate `Place`); yours
+PublishKnowledge              KnowledgeRevision.PublishKnowledge           KnowledgeRevision.Publish                    # yours
+RestoreKnowledge              KnowledgeArticle.RestoreKnowledge            KnowledgeArticle.Restore                     # yours
+RestoreKnowledgeVersion       KnowledgeRevision.RestoreKnowledgeVersion    KnowledgeRevision.RestoreAsDraft             # yours
+SaveKnowledgeDraft            KnowledgeRevision.SaveKnowledgeDraft         KnowledgeRevision.SaveDraft                  # yours
+SearchKnowledge               KnowledgeArticle.SearchKnowledge             KnowledgeArticle.Search                      # yours
+SearchableText                KnowledgeRevision.SearchableText             KnowledgeRevision.SearchableText
+SendKnowledgeBack             version.SendKnowledgeBack                    version.SendBack                             # yours
+SendKnowledgeForReview        draft.SendKnowledgeForReview                 draft.SendForReview                          # yours
+StartKnowledgeArticle         KnowledgeSection.StartKnowledgeArticle       KnowledgeSection.StartArticle                # yours
+SuggestKnowledge              KnowledgeArticle.SuggestKnowledge            KnowledgeArticle.Suggest                     # yours
+TakeKnowledgeBack             version.TakeKnowledgeBack                    version.TakeBack                             # yours
+TakeKnowledgeStep             article.TakeKnowledgeStep                    article.TakeStep                             # yours
+UniqueKnowledgeSlug           KnowledgeArticle.UniqueKnowledgeSlug         KnowledgeArticle.UniqueSlug                  # yours
+UniqueShelfSlug               KnowledgeCategory.UniqueShelfSlug            KnowledgeCategory.UniqueSlug                 # yours

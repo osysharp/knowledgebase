@@ -1,0 +1,17 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// A place that is not here — no such address, or nothing this reader may read there. It says the same either way.
+[Composable]
+internal component KnowledgeNotHere(KnowledgePlaces places, string what) {
+  render {
+    Stack(gap: 6, w: "100%", maxW: "720px", mx: "auto", px: 5, py: 12) {
+      EmptyState(what == "category" ? "We could not find that category" : "We could not find that article",
+                 body: "It may have moved, or it is not one you can read. Search for what you need instead.");
+      KnowledgeSearchBox("");
+      KnowledgeAskSomebody(places);
+    }
+  }
+}

@@ -1,0 +1,9 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.MarkdownEditor;
+
+/// One article, in one of its languages.
+[Route("/knowledge/a/{id}/{language}")] [Layout(WorkspaceFrame)] [Authorize(WritesKnowledge)] [Render(CSR)] [Title("Article")]
+[Opens(KnowledgeRevision, id = Article.Id)]
+public component KnowledgeArticleLanguagePage(Guid id, string language) { render { KnowledgeArticleDesk(id, language); } }

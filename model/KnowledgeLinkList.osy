@@ -1,0 +1,27 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// Articles as a list — each its title and its line.
+[Composable]
+internal component KnowledgeLinkList(List<KnowledgeLink> links) {
+  render {
+    Stack(gap: 0, role: UiRole.List, rounded: Radius.Lg, border: Colors.Border, borderW: 1, bg: Colors.Surface, overflow: Overflow.Hidden) {
+      foreach (var l in links) {
+        Box(role: UiRole.ListItem, borderBW: 1, border: Colors.Border) {
+          Link(href: l.Href, label: l.Title, color: Colors.OnSurface, textDecoration: TextDecoration.None) {
+            Stack(gap: 1, px: 4, py: 3) {
+              Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+                Text(l.Title, fontWeight: FontWeight.Medium, color: Colors.Primary.Strong);
+                if (l.TeamOnly) { Badge("Team only", tone: Tone.Warning); }
+                if (l.InAnotherLanguage) { Badge(l.Language.ToUpper(), tone: Tone.Ghost); }
+              }
+              if (l.Summary != "") { Text(l.Summary, fontSize: FontSize.Label, color: Colors.TextMuted); }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+namespace Osysharp.KnowledgeBase;
+
+/// One step somebody took, as the review trail shows it.
+public class KnowledgeStepHead {
+  public Guid Id = Guid.Empty;
+  public KnowledgeStepKind Kind = KnowledgeStepKind.Submit;
+  public KnowledgeStepState State = KnowledgeStepState.Waiting;
+  public string By = "";
+  public DateTime At;
+  public string Note = "";
+  public string Language = "";
+  public int Version;
+  public string Problem = "";
+}

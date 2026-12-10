@@ -1,0 +1,8 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.MarkdownEditor;
+
+/// The versions waiting for a reviewer.
+[Route("/knowledge/review")] [Layout(WorkspaceFrame)] [Authorize(WritesKnowledge)] [Render(CSR)] [Title("Waiting for review")]
+public component KnowledgeReviewPage() { render { KnowledgeReviewQueue(); } }

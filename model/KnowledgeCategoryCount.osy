@@ -1,0 +1,7 @@
+namespace Osysharp.KnowledgeBase;
+
+/// How many articles one category holds — a row of `KnowledgeCategory.Shelves`' grouped count.
+public class KnowledgeCategoryCount {
+  public Guid Category;
+  public int Count;
+}

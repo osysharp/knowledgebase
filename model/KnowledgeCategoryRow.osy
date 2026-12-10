@@ -1,0 +1,14 @@
+namespace Osysharp.KnowledgeBase;
+
+//
+// Whoever manages the knowledge base (`ManagesKnowledge`) arranges the shelves; the rules on the rows say so, so these
+// are conveniences over ordinary writes.
+
+/// A category, as the arranging page lists it.
+public class KnowledgeCategoryRow {
+  public Guid Id = Guid.Empty;
+  public string Name = "";
+  public string Slug = "";
+  public string Description = "";
+  public bool TeamOnly;
+}

@@ -1,0 +1,10 @@
+namespace Osysharp.KnowledgeBase;
+
+/// Which of the desk's lists an article is in.
+public enum KnowledgeDeskList {
+  [Label("All")] All,
+  [Label("Drafts")] Drafts,
+  [Label("In review")] InReview,
+  [Label("Published")] Published,
+  [Label("Archived")] Archived,
+}

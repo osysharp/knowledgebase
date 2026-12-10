@@ -1,0 +1,75 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.MarkdownEditor;
+
+/// One category on the categories page — its name, line and who reads it, its sections, and a new section.
+[Composable]
+internal component KnowledgeCategoryCard(KnowledgeCategoryRow c, List<KnowledgeSectionLine> sections, bool first, bool last) {
+  string name = c.Name;
+  string line = c.Description;
+  bool teamOnly = c.TeamOnly;
+  string sectionName = "";
+  string problem = "";
+  action Save() {
+    problem = "";
+    try { KnowledgeCategory.Change(c.Id, name, line, teamOnly); } catch (Exception ex) { problem = ex.Message; }
+  }
+  action AddSection() {
+    problem = "";
+    try { KnowledgeSection.Create(c.Id, sectionName); sectionName = ""; } catch (Exception ex) { problem = ex.Message; }
+  }
+  action Move(bool earlier) {
+    try { KnowledgeCategory.Reorder(c.Id, earlier); } catch (Exception ex) { problem = ex.Message; }
+  }
+  action DropSection(Guid s) {
+    problem = "";
+    try { KnowledgeSection.DeleteIfEmpty(s); } catch (Exception ex) { problem = ex.Message; }
+  }
+  action Drop() {
+    problem = "";
+    try { KnowledgeCategory.DeleteIfEmpty(c.Id); } catch (Exception ex) { problem = ex.Message; }
+  }
+  render {
+    Card() {
+      Stack(gap: 4, label: c.Name) {
+        Row(gap: 2, align: Align.Center, justify: Justify.Between, wrap: Wrapping.Wrap) {
+          Row(gap: 2, align: Align.Center) {
+            Text(c.Name, fontSize: FontSize.Subhead, fontWeight: FontWeight.Semibold);
+            if (c.TeamOnly) { Badge("Team only", tone: Tone.Warning); }
+            Text("/c/" + c.Slug, fontFamily: Font.Mono, fontSize: FontSize.Caption, color: Colors.TextMuted);
+          }
+          Row(gap: 1) {
+            IconButton("Move up", () => Move(true), disabled: first, size: Size.Sm) { Icon(Icons.ChevronUp); }
+            IconButton("Move down", () => Move(false), disabled: last, size: Size.Sm) { Icon(Icons.ChevronDown); }
+          }
+        }
+        Row(gap: 3, wrap: Wrapping.Wrap, align: Align.End) {
+          Box(grow: 1, minW: "200px") { Field("Name", value: name); }
+          Box(grow: 2, minW: "240px") { Field("One line about it", value: line); }
+        }
+        Row(gap: 3, align: Align.Center, wrap: Wrapping.Wrap) {
+          Switch("Only the team reads it", value: teamOnly);
+          Button("Save", onPress: Save, size: Size.Sm, disabled: name == c.Name && line == c.Description && teamOnly == c.TeamOnly);
+        }
+        Stack(gap: 1, role: UiRole.List, label: "Sections") {
+          foreach (var s in sections) {
+            Row(gap: 2, align: Align.Center, justify: Justify.Between, role: UiRole.ListItem, py: 1, borderBW: 1, border: Colors.Border) {
+              Text(s.Name, fontWeight: FontWeight.Medium);
+              Row(gap: 2, align: Align.Center) {
+                Text(s.Articles == 1 ? "1 article" : $"{s.Articles} articles", fontSize: FontSize.Caption, color: Colors.TextMuted);
+                if (s.Articles == 0) { IconButton("Delete " + s.Name, () => DropSection(s.Id), size: Size.Sm, tone: Tone.Ghost) { Icon(Icons.Trash); } }
+              }
+            }
+          }
+        }
+        Row(gap: 2, align: Align.End, wrap: Wrapping.Wrap) {
+          Box(grow: 1, minW: "200px") { Field("New section", value: sectionName, placeholder: "Signing in", onEnter: AddSection); }
+          Button("Add", onPress: AddSection, size: Size.Sm, disabled: sectionName.Trim() == "");
+          if (sections.Count == 0) { Button("Delete the category", onPress: Drop, size: Size.Sm, tone: Tone.Danger); }
+        }
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+      }
+    }
+  }
+}

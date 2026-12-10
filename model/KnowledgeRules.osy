@@ -1,0 +1,16 @@
+namespace Osysharp.KnowledgeBase;
+
+/// The settings as they are now — the row's, or the defaults when nobody has opened the page.
+public class KnowledgeRules {
+  public bool RequireReview = true;
+  public bool ShowUpdated = true;
+  public int Suggestions = 3;
+
+  /// The knowledge base settings in force.
+  internal static KnowledgeRules Now() {
+    var row = KnowledgeSettings.FirstOrDefault();
+    if (row == null) { return new KnowledgeRules(); }
+    return new KnowledgeRules { RequireReview = row.RequireReview, ShowUpdated = row.ShowUpdated,
+                                Suggestions = row.Suggestions };
+  }
+}

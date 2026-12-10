@@ -31,13 +31,13 @@ void Stocked() {
   Published("refunds", "Refund a licence bought in the last 30 days", "Refund it in the payments dashboard, then mail the customer the template *Refund done*. No questions asked within 30 days.",
             summary: "No questions asked within 30 days.");
   runas (Wren) {
-    var d = NewKnowledgeArticle(KnowledgeSection.Single(s => s.Slug == "presets"), "Share a preset with a friend");
+    var d = KnowledgeSection.Single(s => s.Slug == "presets").NewArticle("Share a preset with a friend");
     d.Summary = "Export it as a file and send it.";
     d.Body = "Right-click the preset and choose **Export**. Send the `.lumenpreset` file; your friend drags it onto Lumen.";
     d.ChangeNote = "First version";
     UnitOfWork.Commit();
-    SendKnowledgeForReview(d, "Is the right-click menu the same on Windows?");
-    var w = NewKnowledgeArticle(KnowledgeSection.Single(s => s.Slug == "colour"), "Print colours that match the screen");
+    d.SendForReview("Is the right-click menu the same on Windows?");
+    var w = KnowledgeSection.Single(s => s.Slug == "colour").NewArticle("Print colours that match the screen");
     w.Body = "Start with a calibrated screen.";
     UnitOfWork.Commit();
   }
@@ -221,7 +221,7 @@ void the_desk_shows_the_newest_articles_first_and_the_rest_on_request() {
     var presets = KnowledgeSection.Single(s => s.Slug == "presets");
     for (var i = 1; i <= 52; i++) {
       TestClock.Advance(TimeSpan.FromMinutes(1));
-      NewKnowledgeArticle(presets, "Shortcut " + (i < 10 ? "0" : "") + i + " for faster editing");
+      presets.NewArticle("Shortcut " + (i < 10 ? "0" : "") + i + " for faster editing");
       UnitOfWork.Commit();
     }
   }

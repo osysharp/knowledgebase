@@ -1,0 +1,5 @@
+namespace Osysharp.KnowledgeBase;
+
+/// An archived article was brought back.
+[Event("Article restored")]
+public sealed class ArticleRestored { public KnowledgeArticle Article; }

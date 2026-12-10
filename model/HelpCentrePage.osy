@@ -1,0 +1,25 @@
+// THE HELP CENTRE — what a reader sees: a front page with a search and the categories, a category with its sections, an
+// article in the reader's language, and search results. Each is a PART (an `abstract component`), so a site's look can
+// draw it in its own design (`component AtelierArticle(string slug) : HelpCentreArticle { … }`); the designs here are
+// the default, themed by the app. The kit's pages place the parts and write the head a search engine reads.
+//
+// ⚑ NOTHING HERE DECIDES WHO READS WHAT. Every part asks the kit's reads, which are the reader's own — so a team article
+//   is simply not there for a customer, and an address that names one answers "not here", exactly as an address that
+//   names nothing does.
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// The front page.
+[Route("/help-centre")]
+[Layout(HelpCentreLayout)]
+[AllowAnonymous]
+[Title("Help centre")]
+public component HelpCentrePage() {
+  head {
+    Description = "Answers, guides and how-tos — search, or start with a category.";
+    Canonical = "/help-centre";
+  }
+  render { HelpCentreFront(); }
+}

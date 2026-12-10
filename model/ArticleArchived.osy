@@ -1,0 +1,5 @@
+namespace Osysharp.KnowledgeBase;
+
+/// An article was archived — no reader reads it.
+[Event("Article archived")]
+public sealed class ArticleArchived { public KnowledgeArticle Article; }

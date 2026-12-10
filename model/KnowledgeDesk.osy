@@ -1,0 +1,118 @@
+// THE TEAM'S DESK — where articles are written, reviewed and published: the list of every article and how each of its
+// languages stands, an article's page (its draft in the editor, its review, its versions and its trail), the queue of
+// versions waiting for a reviewer, and the categories and sections.
+//
+// Everything is read LIVE, so a step applied after its commit — sent for review, published, sent back — shows the moment
+// it is. The pages are the kit's, and they stand in the app's own working shell (`[Layout(WorkspaceFrame)]` — the app's
+// design of `WorkspaceShell`, its top bar and its rail), with the knowledge base in the app's navigation (`[Nav]`,
+// `Nav.Pages()`): an app writes nothing to have them in its desk. To tailor one, take it over by name.
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.MarkdownEditor;
+
+/// The list of every article — what is being written, what waits for review, what readers read, what is archived —
+/// with how each language stands, and a way to start a new one.
+[Composable]
+internal component KnowledgeDesk() {
+  string desk = "";
+  KnowledgeDeskList list = KnowledgeDeskList.All;
+  string find = "";
+  bool starting = false;
+  // How many articles the list reads — the window. "Show more" widens it; a new list or search starts it again.
+  int limit = KnowledgeArticleHead.DeskWindow;
+  // ⚑ A WINDOW, NOT THE KNOWLEDGE BASE. The database filters, orders, counts and pages the list: a page open reads the
+  //   articles it shows and their versions, however many the knowledge base holds.
+  live var looking = find.Trim().ToLower();
+  // One more than the window is read, so the list knows whether there is more without counting.
+  live var articles = KnowledgeArticle
+    .Where(a => list == KnowledgeDeskList.All
+             || (list == KnowledgeDeskList.Archived && a.ArchivedAt != null)
+             || (list == KnowledgeDeskList.Drafts && a.Revisions.Any(r => r.Stage == KnowledgeStage.Draft))
+             || (list == KnowledgeDeskList.InReview && a.Revisions.Any(r => r.Stage == KnowledgeStage.InReview))
+             || (list == KnowledgeDeskList.Published && a.ArchivedAt == null
+                 && a.Revisions.Any(r => r.Stage == KnowledgeStage.Published)))
+    .Where(a => looking == "" || a.Slug.Contains(looking) || a.Revisions.Any(r => r.Title.ToLower().Contains(looking)))
+    .OrderByDescending(a => a.Revisions.Max(r => r.PublishedAt ?? r.SubmittedAt ?? r.CreatedAt))
+    .ThenBy(a => a.Slug)
+    .Take(limit + 1)
+    .Select(a => new KnowledgeArticleHead {
+      Id = a.Id, Slug = a.Slug, Language = a.Language, Audience = a.Audience,
+      CategoryTeamOnly = a.Section.Category.Audience == KnowledgeAudience.Team, Section = a.Section.Id,
+      SectionName = a.Section.Name, CategoryName = a.Section.Category.Name, Archived = a.ArchivedAt != null,
+      EverPublished = a.FirstPublishedAt != null }).ToList();
+  live var everything = KnowledgeArticle.Count();
+  live var waiting = KnowledgeRevision.Count(r => r.Stage == KnowledgeStage.InReview);
+  live var shownIds = articles.Select(a => a.Id).ToList();
+  live var versions = KnowledgeRevision.Where(r => shownIds.Contains(r.Article.Id)).Select(r => new KnowledgeVersionHead {
+      Id = r.Id, Article = r.Article.Id, Language = r.Language, Number = r.Number, Stage = r.Stage, Title = r.Title,
+      Summary = r.Summary, ChangeNote = r.ChangeNote, Created = r.CreatedAt, SubmittedAt = r.SubmittedAt,
+      PublishedAt = r.PublishedAt }).ToList();
+  // The shelves' sections — a help centre's few dozen, the first five hundred in their order.
+  live var sections = KnowledgeSection.OrderBy(s => s.Category.Position).ThenBy(s => s.Category.Name).ThenBy(s => s.Position)
+    .Take(500).Select(s => new KnowledgeSectionChoice { Id = s.Id, Label = s.Category.Name + " › " + s.Name,
+                                              TeamOnly = s.Category.Audience == KnowledgeAudience.Team }).ToList();
+  live var manages = ManagesKnowledge;
+  on mount { desk = KnowledgePlaces.DeskPath(); }
+  action Show(KnowledgeDeskList l) { list = l; limit = KnowledgeArticleHead.DeskWindow; }
+  action ShowMore() { limit = limit + KnowledgeArticleHead.DeskWindow; }
+  action Start() { starting = true; }
+  action Stop() { starting = false; }
+  render {
+    var shown = articles.Take(limit).ToList();
+    Stack(gap: 5, w: "100%", maxW: "1080px", mx: "auto") {
+      Row(gap: 3, align: Align.End, justify: Justify.Between, wrap: Wrapping.Wrap) {
+        PageHead("Knowledge base", subtitle: "The help centre's articles — written, reviewed and published here.");
+        Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+          if (manages) { TextLink("Categories", desk + "/categories"); }
+          Button("New article", onPress: Start, tone: Tone.Primary, disabled: sections.Count == 0);
+        }
+      }
+      if (waiting > 0) {
+        Link(href: desk + "/review", textDecoration: TextDecoration.None) {
+          Row(gap: 2, p: 3, rounded: Radius.Md, bg: Colors.Warning.Subtle, align: Align.Center) {
+            Icon(Icons.Hourglass, size: 16, color: Colors.Warning);
+            Text(waiting == 1 ? "1 version is waiting for a review" : $"{waiting} versions are waiting for a review",
+                 fontWeight: FontWeight.Medium, color: Colors.OnSurface);
+          }
+        }
+      }
+      Row(gap: 3, align: Align.End, justify: Justify.Between, wrap: Wrapping.Wrap) {
+        Tabs() {
+          foreach (var l in [KnowledgeDeskList.All, KnowledgeDeskList.Drafts, KnowledgeDeskList.InReview, KnowledgeDeskList.Published,
+                             KnowledgeDeskList.Archived]) {
+            Tab(l.Label, selected: list == l, onPress: () => Show(l));
+          }
+        }
+        Box(minW: "240px") { Field("Find an article", value: find, type: "search", placeholder: "Its title"); }
+      }
+      if (sections.Count == 0) {
+        EmptyState("Make a place for articles first",
+                   body: manages ? "An article lives in a section of a category. Add a category and a section, then write."
+                                 : "An article lives in a section of a category, and there are none yet — ask whoever arranges the help centre.");
+      } else {
+        if (shown.Count == 0) {
+          EmptyState(everything == 0 ? "No articles yet" : "Nothing here",
+                     body: everything == 0 ? "Start with the answer you give most often — it is the one most people need."
+                                               : (find.Trim() != "" ? "No article's title has those words." : "No article is in this list right now."));
+        } else {
+          Stack(gap: 0, role: UiRole.List, label: "Articles", rounded: Radius.Lg, border: Colors.Border, borderW: 1, bg: Colors.Surface,
+                overflow: Overflow.Hidden) {
+            foreach (var a in shown) {
+              KnowledgeDeskLine(a, KnowledgeVersionHead.ShownFor(a, versions),
+                                KnowledgeLanguageState.ForLanguages(versions.Where(v => v.Article == a.Id).ToList(), App.Languages),
+                                desk + "/a/" + a.Id.ToString());
+            }
+          }
+          // The window ends before the list does: the next articles are read only when somebody asks for them.
+          if (articles.Count > shown.Count) {
+            Row(justify: Justify.Center, py: 2) {
+              Button("Show more", onPress: ShowMore, tone: Tone.Ghost, size: Size.Sm);
+            }
+          }
+        }
+      }
+    }
+    if (starting) { KnowledgeStartDialog(sections, desk, Stop); }
+  }
+}

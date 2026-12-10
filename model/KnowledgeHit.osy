@@ -1,0 +1,18 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Markdown;
+
+/// One article a search found.
+public class KnowledgeHit {
+  public string Slug = "";
+  public string Href = "";
+  public string Title = "";
+  public string Summary = "";
+  /// A few words from it around what was searched for.
+  public string Snippet = "";
+  public string Category = "";
+  public string Section = "";
+  public string Language = "";
+  public bool InAnotherLanguage;
+  public bool TeamOnly;
+}

@@ -1,0 +1,7 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// What a search found.
+public abstract component HelpCentreSearch(string query);

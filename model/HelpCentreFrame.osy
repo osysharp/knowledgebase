@@ -1,0 +1,10 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// The frame around every page of the help centre — the site's header and footer, with the page inside it (its
+/// children, `Slot`). The kit's own frame is nothing at all; an app designs this contract once to put the whole help
+/// centre in its own site, and keeps the kit's pages, their addresses and the head each writes for search engines:
+///     component MyHelpFrame() : HelpCentreFrame { render { SiteHeader(); Slot; SiteFooter(); } }
+public abstract component HelpCentreFrame();

@@ -1,0 +1,42 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// A category, as the kit draws it.
+public component KnowledgeCategoryPage(string slug) : HelpCentreCategory {
+  KnowledgePage? page = null;
+  on mount { page = KnowledgePage.ForCategory(slug); }
+  render {
+    if (page == null) {
+      Box(w: "100%", maxW: "880px", mx: "auto", px: 5, py: 8) { KnowledgeLoading(); }
+    } else {
+      if (page!.Shelf == null) {
+        KnowledgeNotHere(page!.Places, "category");
+      } else {
+        Stack(gap: 8, w: "100%", maxW: "880px", mx: "auto", px: 5, py: 8) {
+          Stack(gap: 3) {
+            KnowledgeTrail(page!.Places);
+            Row(gap: 3, align: Align.Center, wrap: Wrapping.Wrap) {
+              Text(page!.Shelf!.Name, fontSize: FontSize.Title, fontWeight: FontWeight.Semibold, letterSpacing: "-0.02em");
+              if (page!.Shelf!.TeamOnly) { Badge("Team only", tone: Tone.Warning); }
+            }
+            if (page!.Shelf!.Description != "") {
+              Text(page!.Shelf!.Description, color: Colors.TextSecondary, fontSize: FontSize.Subhead);
+            }
+          }
+          foreach (var s in page!.Shelf!.Sections) {
+            Stack(gap: 3, label: s.Name) {
+              Stack(gap: 1) {
+                Text(s.Name, fontSize: FontSize.Heading, fontWeight: FontWeight.Semibold);
+                if (s.Description != "") { Text(s.Description, color: Colors.TextMuted); }
+              }
+              KnowledgeLinkList(s.Articles);
+            }
+          }
+          KnowledgeAskSomebody(page!.Places);
+        }
+      }
+    }
+  }
+}

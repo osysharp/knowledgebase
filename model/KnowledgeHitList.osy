@@ -1,0 +1,28 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.Seo;
+
+/// What a search found — each hit's title, where it sits, and a few words from it.
+[Composable]
+public component KnowledgeHitList(List<KnowledgeHit> hits, bool compact = false) {
+  render {
+    Stack(gap: 0, role: UiRole.List, rounded: Radius.Lg, border: Colors.Border, borderW: 1, bg: Colors.Surface, overflow: Overflow.Hidden) {
+      foreach (var h in hits) {
+        Box(role: UiRole.ListItem, borderBW: 1, border: Colors.Border) {
+          Link(href: h.Href, label: h.Title, color: Colors.OnSurface, textDecoration: TextDecoration.None) {
+            Stack(gap: 1, px: compact ? 3 : 4, py: compact ? 2 : 3) {
+              Row(gap: 2, align: Align.Center, wrap: Wrapping.Wrap) {
+                Text(h.Title, fontWeight: FontWeight.Medium, color: Colors.Primary.Strong);
+                if (h.InAnotherLanguage) { Badge(h.Language.ToUpper(), tone: Tone.Ghost); }
+                if (h.TeamOnly) { Badge("Team only", tone: Tone.Warning); }
+              }
+              if (!compact) { Text(h.Category + " › " + h.Section, fontSize: FontSize.Caption, color: Colors.TextMuted); }
+              if (h.Snippet != "") { Text(h.Snippet, fontSize: FontSize.Label, color: Colors.TextSecondary); }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,41 @@
+namespace Osysharp.KnowledgeBase;
+
+/// Where one language of an article stands.
+public class KnowledgeLanguageState {
+  public string Language = "";
+  /// It has a published version in this language, numbered so.
+  public bool Published;
+  public int PublishedNumber;
+  /// A draft is being written in it.
+  public bool Draft;
+  /// A version is waiting for a reviewer.
+  public bool InReview;
+
+  /// Where each of `languages` stands for an article, from its versions.
+  internal static List<KnowledgeLanguageState> ForLanguages(List<KnowledgeVersionHead> versions, List<string> languages) {
+    List<KnowledgeLanguageState> states = [];
+    foreach (var l in languages) {
+      var inIt = versions.Where(v => v.Language == l).ToList();
+      var live = inIt.FirstOrDefault(v => v.Stage == KnowledgeStage.Published);
+      states.Add(new KnowledgeLanguageState { Language = l, Published = live != null, PublishedNumber = live == null ? 0 : live.Number,
+                                              Draft = inIt.Any(v => v.Stage == KnowledgeStage.Draft),
+                                              InReview = inIt.Any(v => v.Stage == KnowledgeStage.InReview) });
+    }
+    return states;
+  }
+
+  /// A language's tab on an article's page — its code, whether it is the original, and where its newest version stands —
+  /// each a whole phrase, so every language can word it.
+  internal static string TabLabel(KnowledgeLanguageState l, bool original) {
+    var code = l.Language.ToUpper();
+    if (original) {
+      if (l.InReview) { return $"{code} · original · in review"; }
+      if (l.Draft) { return $"{code} · original · draft"; }
+      return $"{code} · original";
+    }
+    if (l.InReview) { return $"{code} · in review"; }
+    if (l.Draft) { return $"{code} · draft"; }
+    if (l.Published) { return code; }
+    return $"{code} · not written";
+  }
+}

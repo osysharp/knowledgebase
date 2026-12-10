@@ -1,0 +1,8 @@
+namespace Osysharp.KnowledgeBase;
+
+/// Where a step stands. ⚠ Appended, never inserted.
+public enum KnowledgeStepState {
+  [Label("Waiting")] Waiting,
+  [Label("Done")] Applied,
+  [Label("Refused")] Refused,
+}

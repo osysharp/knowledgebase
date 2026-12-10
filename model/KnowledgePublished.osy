@@ -1,0 +1,12 @@
+namespace Osysharp.KnowledgeBase;
+
+/// One published version, read light — what a list or a search reads of it (never its words).
+public class KnowledgePublished {
+  public Guid Id = Guid.Empty;
+  public Guid Article = Guid.Empty;
+  public string Language = "";
+  public string Title = "";
+  public string Summary = "";
+  public int Number;
+  public DateTime? PublishedAt;
+}

@@ -1,0 +1,67 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Ui;
+using Osysharp.MarkdownEditor;
+
+/// Where the article sits and who reads it, its address, and archiving it.
+[Composable]
+internal component KnowledgePlacePane(KnowledgeArticleHead a) {
+  // The shelves' sections — a help centre's few dozen, the first five hundred in their order.
+  live var sections = KnowledgeSection.OrderBy(s => s.Category.Position).ThenBy(s => s.Category.Name).ThenBy(s => s.Position)
+    .Take(500).Select(s => new KnowledgeSectionChoice { Id = s.Id, Label = s.Category.Name + " › " + s.Name,
+                                              TeamOnly = s.Category.Audience == KnowledgeAudience.Team }).ToList();
+  live var reviews = ReviewsKnowledge;
+  KnowledgeSectionChoice? into = null;
+  bool teamOnly = a.Audience == KnowledgeAudience.Team;
+  string problem = "";
+  string said = "";
+  string why = "";
+  string readers = "";
+  on mount { readers = KnowledgePlaces.HelpCentrePath("a/" + a.Slug); }
+  action Place() {
+    problem = ""; said = "";
+    try {
+      KnowledgeArticle.Place(a.Id, into == null ? a.Section : into!.Id, teamOnly ? KnowledgeAudience.Team : KnowledgeAudience.Everyone);
+      said = "Saved";
+    } catch (Exception ex) { problem = ex.Message; }
+  }
+  action Archive() {
+    problem = "";
+    try { KnowledgeArticle.TakeDeskStep(a.Id, Guid.Empty, a.Archived ? KnowledgeStepKind.Restore : KnowledgeStepKind.Archive, why); why = ""; }
+    catch (Exception ex) { problem = ex.Message; }
+  }
+  render {
+    Card(title: "Where it is") {
+      Stack(gap: 3) {
+        Dropdown("Section", value: into, options: sections.ToArray(),
+                 placeholder: a.CategoryName + " › " + a.SectionName) { s => Text(s.Label); }
+        Switch("Only the team reads it", value: teamOnly);
+        if (a.CategoryTeamOnly) {
+          Text("Its category is the team's own, so only the team reads it whatever this says.", fontSize: FontSize.Caption,
+               color: Colors.TextMuted);
+        }
+        Row(gap: 2, align: Align.Center) {
+          Button("Save where it is", onPress: Place, size: Size.Sm,
+                 disabled: into == null && teamOnly == (a.Audience == KnowledgeAudience.Team));
+          if (said != "") { Done(said); }
+        }
+        Divider();
+        Stack(gap: 1) {
+          Text("Its address", fontSize: FontSize.Label, color: Colors.TextMuted);
+          Text(readers, fontFamily: Font.Mono, fontSize: FontSize.Caption, wordBreak: WordBreak.BreakAll);
+          if (a.EverPublished && !a.Archived) { TextLink("Open it in the help centre", readers); }
+        }
+        if (reviews && a.EverPublished) {
+          Divider();
+          if (!a.Archived) { Field("Why archive it (optional)", value: why, placeholder: "No longer true for the new version"); }
+          Button(a.Archived ? "Bring it back" : "Archive it", onPress: Archive, size: Size.Sm,
+                 tone: a.Archived ? Tone.Default : Tone.Danger);
+          Text(a.Archived ? "Archived — no reader reads it, and it is in no search. Its versions are kept."
+                          : "Archived, no reader reads it and it is in no search. Bring it back any time.",
+               fontSize: FontSize.Caption, color: Colors.TextMuted);
+        }
+        if (problem != "") { Alert(problem, tone: Tone.Danger); }
+      }
+    }
+  }
+}

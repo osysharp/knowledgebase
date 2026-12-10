@@ -1,0 +1,14 @@
+namespace Osysharp.KnowledgeBase;
+
+using Osysharp.Markdown;
+
+/// One article a reader may read, read light — where it sits and who it is for.
+public class KnowledgeShelved {
+  public Guid Id = Guid.Empty;
+  public string Slug = "";
+  public string Language = "";
+  public Guid Section = Guid.Empty;
+  public string SectionName = "";
+  public string CategoryName = "";
+  public bool TeamOnly;
+}

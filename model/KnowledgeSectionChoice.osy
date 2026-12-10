@@ -1,0 +1,8 @@
+namespace Osysharp.KnowledgeBase;
+
+/// A section, as a picker lists it — "Getting started › Installing".
+public class KnowledgeSectionChoice {
+  public Guid Id = Guid.Empty;
+  public string Label = "";
+  public bool TeamOnly;
+}

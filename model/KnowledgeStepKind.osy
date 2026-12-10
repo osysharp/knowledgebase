@@ -1,0 +1,17 @@
+namespace Osysharp.KnowledgeBase;
+
+/// What a step does. ⚠ Appended, never inserted.
+public enum KnowledgeStepKind {
+  /// A writer sends a draft for review.
+  [Label("Sent for review")] Submit,
+  /// A writer takes a draft back out of review, to go on writing.
+  [Label("Taken back")] TakeBack,
+  /// A reviewer publishes a version — one in review, or (with review off) a draft.
+  [Label("Published")] Publish,
+  /// A reviewer sends a version in review back to its writer, saying what to change.
+  [Label("Sent back")] SendBack,
+  /// A reviewer archives the article: no reader reads it.
+  [Label("Archived")] Archive,
+  /// A reviewer brings an archived article back.
+  [Label("Brought back")] Restore,
+}

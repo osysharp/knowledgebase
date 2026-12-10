@@ -1,0 +1,19 @@
+namespace Osysharp.KnowledgeBase;
+
+/// How the app's knowledge base is set up — `app.Knowledge = new KnowledgeSetup { Name = "Lumen Docs" };`.
+[AppSetting("Knowledge")]
+public class KnowledgeSetup {
+  /// The help centre's name, as its front page and a search engine say it ("Lumen Docs"). Empty: "Help centre".
+  public string Name = "";
+  /// Where the help centre lives. The kit's own pages are at /help-centre; an app that takes them over at another
+  /// address (its own `[Route]` with the same component name) says that address here, so every link the kit makes
+  /// follows.
+  public string Path = "/help-centre";
+  /// Where a reader who did not find their answer goes to ask a person — the app's contact form or chat ("/contact").
+  /// Empty: the help centre offers no way to ask.
+  public string ContactPath = "";
+  /// What that link says.
+  public string ContactLabel = "Contact us";
+  /// Where the team's desk lives — the kit's own pages are at /knowledge; an app that takes them over elsewhere says so.
+  public string DeskPath = "/knowledge";
+}
